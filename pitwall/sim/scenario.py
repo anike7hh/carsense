@@ -159,6 +159,23 @@ def generate(end_date: dt.date, days=28, seed=7, verbose=True):
             chk = camera.lane_check(img)
             ok, jpg = __import__("cv2").imencode(".jpg", img, [1, 70])
             con.execute("INSERT INTO frames VALUES (?,?,?,?,?,?)", [r[0], r[1], jpg.tobytes(), float(chk["score"]), chk["verdict"], src])
+        # CarSense's proactive alert, as it would have fired live on the overheat trip (same predictor, 1 Hz data)
+        from ..alerts import predict_overheat
+        for r in con.execute("SELECT trip_id, ts FROM events WHERE type='BMS_OVERTEMP'").fetchall():
+            w = con.execute("SELECT ts, cell_temp_max FROM warm WHERE trip_id=? AND ts<? ORDER BY ts", [r[0], r[1]]).fetchall()
+            temps = [x[1] for x in w]
+            for k in range(30, len(temps)):
+                win = temps[max(0, k - 300):k + 1]
+                p = predict_overheat(np.arange(len(win), dtype=float), win)
+                if p:
+                    lead = (r[1] - w[k][0]).total_seconds() / 60
+                    con.execute("INSERT INTO events (ts,type,source,severity,trip_id,details) VALUES (?,?,?,?,?,?)",
+                                [w[k][0], "ALERT", "CarSense", "warning", r[0], json.dumps(dict(kind="overheat",
+                                 headline=f"Battery will overheat in about {max(1, round(p['eta_s'] / 60 * 0.7))}–{max(2, round(p['eta_s'] / 60 * 1.3))} min",
+                                 text=f"Cells at {p['temp']:.0f} °C rising {p['rate_per_min']:.1f} °C/min"))])
+                    con.execute("INSERT INTO events (ts,type,source,severity,trip_id,details) VALUES (?,?,?,?,?,?)",
+                                [r[1], "ALERT", "CarSense", "info", r[0], json.dumps(dict(kind="lead_time", lead_min=round(lead, 1)))])
+                    break
         # flight-recorder snapshots for historical warnings (1 Hz history: +-120 s)
         for ts in snaps_req:
             eid = con.execute("SELECT id FROM events WHERE type='BMS_OVERTEMP' AND ts=?", [ts]).fetchone()[0]

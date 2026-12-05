@@ -96,7 +96,7 @@ def gather(now=None):
 CSS = """
 *{box-sizing:border-box} body{font-family:Arial,Helvetica,sans-serif;color:#111;background:#f2f2f2;margin:0}
 .page{max-width:820px;margin:16px auto;background:#fff;padding:28px 34px;box-shadow:0 1px 6px rgba(0,0,0,.15)}
-h1{font-size:22px;margin:0} h2{font-size:15px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid #111}
+h1{font-size:22px;margin:0} h2{font-size:15px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid #4B0082;color:#4B0082}
 .meta{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 14px;font-size:12px;margin-top:12px}
 .meta b{display:block;font-size:14px} .muted{color:#666;font-size:11px}
 table{width:100%;border-collapse:collapse;font-size:12px} td,th{border-bottom:1px solid #ddd;padding:5px 6px;text-align:left;vertical-align:top}
@@ -106,7 +106,7 @@ th{background:#f5f5f5} .badge{color:#fff;font-size:10px;font-weight:bold;padding
 ol.todo{font-size:13px;padding-left:20px} ol.todo li{margin:4px 0} .chk{display:inline-block;width:12px;height:12px;border:1px solid #333;margin-right:6px;vertical-align:-1px}
 .bar{height:12px;background:#1565c0;display:inline-block;vertical-align:middle}
 .top{display:flex;justify-content:space-between;align-items:flex-start}
-.btn{background:#111;color:#fff;border:0;padding:9px 14px;border-radius:6px;font-size:13px;cursor:pointer}
+.btn{background:#4B0082;color:#fff;border:0;padding:9px 14px;border-radius:6px;font-size:13px;cursor:pointer}
 .sig{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:26px;font-size:12px} .sig div{border-top:1px solid #333;padding-top:4px}
 @media print{body{background:#fff}.page{box-shadow:none;margin:0;max-width:none;padding:0}.noprint{display:none}
  h2{break-after:avoid} .keep{break-inside:avoid} @page{size:A4;margin:14mm}}

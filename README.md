@@ -82,6 +82,16 @@ model answers in ~0.6 s (p95 ~1.0 s), peak RAM 1.3 GB. With Qwen2.5-0.5B: 60 %. 
      If you get *Windows Error 0xc000001d* ("illegal instruction"), that build doesn't suit your CPU – use Option A.
 3. Restart `python -m pitwall.app` – after ~20-30 s the header chip shows **SLM qwen2.5-1.5b ✓**.
 
+### Proactive alerts & follow-up questions
+* **CarSense speaks up on its own** (`pitwall/alerts.py`): it fits a first-order thermal model to the last ~5 min of
+  cell temperature and warns *before* the battery's own over-temperature warning – with the likely cause (weak coolant
+  pump, steep climb, heat). Also slow-puncture, dragging-brake and low-range alerts. Shown as alert cards, spoken if 🔊 is on.
+  `python tests/test_alerts.py`: 10/10 simulated overheats predicted ~5 min ahead, 0 false alarms in 15 normal drives,
+  recorded ghat trip predicted ~5 min before the warning, 0 false alarms in the other 61 recorded trips.
+* **Follow-ups** (`pitwall/llm/followup.py`): "and last month?", "why?", "how do I fix it?", "how much will it cost?",
+  "show me a graph", "what about Coorg?", "only on the highway?" – understood from the previous answer (kept in memory per
+  screen, never stored). `python tests/test_followup.py` (18 dialogues).
+
 ### Privacy & safety
 * **Service-mode PIN** – Driver mode is open; Service mode (fault panel, service report) needs a PIN (default **2468**,
   change it with 🔑 in Service mode). Stored as a salted PBKDF2 hash, 5 wrong tries → 60 s lock-out, leaving Service mode locks it.

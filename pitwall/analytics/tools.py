@@ -93,7 +93,8 @@ def query(signal, agg="avg", start=None, end=None, road_type=None, plot=False, h
 
 
 # ---------------------------------------------------------------- events
-EVENT_NAMES = {"ADAS_DISENGAGE": "ADAS disengagement", "BMS_OVERTEMP": "battery over-temperature warning", "DTC": "diagnostic trouble code"}
+EVENT_NAMES = {"ADAS_DISENGAGE": "ADAS disengagement", "BMS_OVERTEMP": "battery over-temperature warning", "DTC": "diagnostic trouble code",
+               "ALERT": "CarSense alert"}
 REASONS = {"RAIN_LANE_CONF_LOW": "lane lines not visible in rain", "DRIVER_OVERRIDE": "driver took over (steering input)",
            "FADED_LANE_MARKINGS": "faded lane markings"}
 
@@ -114,6 +115,8 @@ def events(type="ADAS_DISENGAGE", start=None, end=None, plot=False):
             desc = f"{REASONS.get(d.get('reason'), d.get('reason'))} at {d.get('speed_kmh', 0):.0f} km/h"
         elif type == "DTC":
             desc = f"{d.get('code')} – {d.get('text')}"
+        elif type == "ALERT":
+            desc = d.get("headline") or (f"predicted the overheat {d['lead_min']:.0f} min before the battery warning" if "lead_min" in d else "alert")
         else:
             desc = ", ".join(f"{k}={v}" for k, v in d.items())
         it = dict(time=pd.Timestamp(r["ts"]).strftime("%d %b %H:%M"), desc=desc, raw=d)
@@ -224,6 +227,9 @@ def trend(metric="wh_per_km", start=None, end=None, find="max_drop"):
         return _nodata(start, end)
     led["day"] = pd.to_datetime(led["start_ts"]).dt.normalize()
     daily = led.groupby("day")[LINES + ["unexplained_wh", "measured_wh", "distance_km"]].sum()
+    today = pd.Timestamp(dt.date.today())
+    if len(daily) > 6 and daily.index[-1] >= today:   # today isn't finished yet - judge trends on complete days only
+        daily = daily[daily.index < today]
     per = daily.div(daily["distance_km"], axis=0)
     s = per["measured_wh"]
     if find == "best":
@@ -331,6 +337,10 @@ def before_event(type="BMS_OVERTEMP", seconds=600, which="last"):
     k = first(temp > CELL_TEMP_WARN - 4)
     if k is not None:
         pts.append((rel[k], f"max cell temperature passes {temp[k]:.0f} °C"))
+    al = db.q("SELECT ts, details FROM events WHERE type='ALERT' AND ts BETWEEN ? AND ? AND details LIKE '%overheat%' ORDER BY ts LIMIT 1",
+              [t0 - pd.Timedelta(seconds=seconds), t0])
+    if len(al):
+        pts.append(((pd.Timestamp(al["ts"].iloc[0]) - t0).total_seconds(), "CARSENSE ALERT to the driver: " + json.loads(al["details"].iloc[0])["headline"].lower()))
     pts.append((0.0, f"{EVENT_NAMES.get(type, type).upper()} ({temp[-1]:.1f} °C)" if len(temp) else type))
     pts.sort(key=lambda x: x[0])
     def lab(t):
@@ -340,6 +350,10 @@ def before_event(type="BMS_OVERTEMP", seconds=600, which="last"):
     timeline = [dict(t=lab(t), desc=d) for t, d in pts]
     cause = ("High load on a hot climb while the coolant pump slowed down instead of speeding up – likely a coolant pump fault. "
              "Book a service visit." if pump_fault else "Sustained high battery load in hot conditions.")
+    lead = db.q("SELECT details FROM events WHERE type='ALERT' AND ts BETWEEN ? AND ? AND details LIKE '%lead_min%'",
+                [t0 - pd.Timedelta(minutes=1), t0 + pd.Timedelta(minutes=10)])
+    if len(lead):
+        cause += f" CarSense had warned about it {json.loads(lead['details'].iloc[0])['lead_min']:.0f} min of driving in advance."
     txt = f"On {_fmt_time(t0)}: " + "; ".join(f"{p['t']}: {p['desc']}" for p in timeline) + f". {cause}"
     return dict(tool="before_event", kind="timeline", headline=f"Before the {EVENT_NAMES.get(type, type)}", sub=_fmt_time(t0),
                 text=txt, action="Book coolant pump inspection" if pump_fault else None,

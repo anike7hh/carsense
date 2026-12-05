@@ -102,10 +102,13 @@ class LiveSim(threading.Thread):
             tr = make_trip(self.rng, plan, 85, aggressive=aggressive)
             self.log("vcu[101]", "INFO", f"ignition on, trip {self.trip}")
             self.drive(tr)
+            self.park()                                   # trip over: gear to P (Android VHAL)
             self.log("vcu[101]", "INFO", f"ignition off, trip {self.trip}")
             self.trip += 1
             try:
-                SIM_STATE_PATH.write_text(json.dumps(dict(next_trip=self.trip)))
+                st = json.loads(SIM_STATE_PATH.read_text()) if SIM_STATE_PATH.exists() else {}
+                st["next_trip"] = self.trip                # keep the rest (tyre leak, as_of ...)
+                SIM_STATE_PATH.write_text(json.dumps(st))
             except OSError:
                 pass
             time.sleep(3)
@@ -188,6 +191,14 @@ class LiveSim(threading.Thread):
         msg = "\n".join(json.dumps(dict(v, timestamp=time.time_ns())) for v in vals).encode()
         try:
             self.udp.sendto(msg, (V.VHAL_HOST, V.VHAL_PORT))
+        except OSError:
+            pass
+
+    def park(self):
+        from .. import vhal as V
+        pv = dict(V.value(V.P["GEAR_SELECTION"], 0, 0x0004), timestamp=time.time_ns())
+        try:
+            self.udp.sendto(json.dumps(pv).encode(), (V.VHAL_HOST, V.VHAL_PORT))
         except OSError:
             pass
 

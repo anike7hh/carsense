@@ -38,8 +38,10 @@ def check(kind, r, T):
         return "brake" in t
     if kind == "dtc":
         return "P0A7E" in r.get("text", "") or "1 diagnostic" in t or "p0a7e" in json.dumps(r.get("data", {})).lower()
-    if kind == "max_temp":
-        return "55." in h or "56." in h
+    if kind == "max_temp":                     # must find the overheat (warning limit 55 C), not just any warm day
+        import re as _re
+        m = _re.search(r"(\d+(?:\.\d+)?)\s*°C", h)
+        return bool(m) and 55.0 <= float(m.group(1)) < 70
     if kind == "pump_log":
         return "pump" in json.dumps(r.get("data", {})).lower()
     d = json.dumps(r.get("data", {}), ensure_ascii=False).lower()

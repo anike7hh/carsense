@@ -35,6 +35,8 @@ def parse_period(text, now, default_days=7):
         n = int(n) if n and n.isdigit() else WORDNUM.get(n, 1)
         unit = {"day": 1, "week": 7, "month": 30}[m.group(2)]
         return day0 - dt.timedelta(days=n * unit), now        # whole days: from midnight
+    if "this month" in t:                         # drivers mean "the past month", not "since the 1st"
+        return day0 - dt.timedelta(days=30), now
     if "this week" in t:
         return day0 - dt.timedelta(days=now.weekday()), now
     for i, wd in enumerate(WEEKDAYS):
@@ -105,7 +107,10 @@ TRIP = (r"can (i|we) (make it|reach|get to|go to|drive to|do|make)\b|can (i|we) 
 FORECAST = (r"go(es)? flat|need (to )?(fix|replac|repair|servic|attention)|fix soon|maintenance|service (due|soon|needed)|"
             r"predict|forecast|costing me|cost(s)? me|how much (money|is .* costing|does .* cost)|wasting|upcoming|"
             r"(break|fail|wear out) (next|soon)|going to (break|fail)|how (long|many days) (until|till|before)|when will|"
-            r"(become|get|go|turn) (dangerous|unsafe|critical|flat)|likely to (fail|break|overheat)|fail again")
+            r"(become|get|go|turn) (dangerous|unsafe|critical|flat)|likely to (fail|break|overheat)|fail again|"
+            r"\b(replac\w*|repair\w*)\b|(spare )?parts?\b.*(replac|repair|fix|chang|wear|need)|wear(ing)? out|worn|"
+            r"(have|need|going) to (fix|change)|\b(get|have)\b.*\b(fixed|repaired|replaced|serviced)\b|anything (to|i should) (fix|check)|"
+            r"what (needs|should i) (fix|check|repair|replace)|due for (a )?service|next service")
 
 
 SERVICE = (r"service (report|sheet|summary|record)|(maintenance|health|vehicle|car|diagnostic|repair|inspection) report|"
@@ -131,6 +136,9 @@ def fast_route(q, now):
         return "compare", dict(start=s, end=e)
     if re.search(r"(before|leading up|led to|lead to|cause[ds]?|prior to).*(overheat|over-?temp|hot|warning|alert)|what happened before", t):
         return "before_event", dict(type="BMS_OVERTEMP")
+    if re.search(r"(did|have) you (warn|alert)|(your|carsense|recent|any|past) (alerts?|warnings? from you)|what (did|have) you warn", t):
+        s, e = parse_period(t, now, 7)
+        return "events", dict(type="ALERT", start=s, end=e)
     if re.search(r"adas|disengag|lane (assist|keep)|autopilot|self.?driv", t):
         s, e = parse_period(t, now, 7)
         return "events", dict(type="ADAS_DISENGAGE", start=s, end=e, plot=bool(re.search(ASK + "|" + ACROSS, t)))
@@ -238,7 +246,10 @@ VEHICLE_WORDS = re.compile(
     r"car|vehicle|\bev\b|batter|range|charge|driv|trip|km|speed|tyre|tire|brake|temp|hot|cool|heat|warn|alert|adas|lane|"
     r"autopilot|efficien|econom|consum|energy|mileage|motor|pump|log|dtc|code|fault|error|city|highway|expressway|town|"
     r"road|\bac\b|air ?con|fuel|health|wrong|problem|issue|unusual|anomal|drain|power|engine|ecu|can bus|soc|qnx|"
-    r"service|mechanic|garage|workshop|report|diagnos|ghat|hill|how far|\bwh\b|wh/km", re.I)
+    r"service|mechanic|garage|workshop|report|diagnos|ghat|hill|how far|\bwh\b|wh/km|"
+    r"repair|replac|fix|part|maint|wear|worn|broken|break|fail|noise|sound|smell|vibrat|leak|puncture|pressure|"
+    r"wheel|pad|disc|caliper|coolant|cell|pack|gear|wiper|light|dashboard|cluster|seat|door|window|horn|"
+    r"journey|commute|parked|pdf|print", re.I)
 
 _llm = None
 
@@ -398,11 +409,17 @@ def _args_for(raw, q, now):
 
 
 # ------------------------------------------------------------------ main entry
-def ask(q, now=None, force_slm=False):
+def ask(q, now=None, force_slm=False, sid=None):
+    from . import followup as FU
     now = now or dt.datetime.now()
     t0 = time.perf_counter()
-    route, raw = "fast", None
-    tool, args = (None, None) if force_slm else fast_route(q, now)
+    route, raw, fu_note = "fast", None, None
+    fu = None if force_slm else FU.resolve(sid, q, now, parse_period, two_windows, _signal, _agg, want_graph, highlight_mode)
+    if fu:
+        tool, args, fu_note = fu
+        route = "followup"
+    else:
+        tool, args = (None, None) if force_slm else fast_route(q, now)
     if tool is None and STATUS["state"] == "loading":
         route, raw = "none", "model still loading"
     elif tool is None:
@@ -427,12 +444,17 @@ def ask(q, now=None, force_slm=False):
                    data={}, evidence=[])
     elif tool is None:
         res = dict(tool="none", kind="info", headline="I'm not sure what you mean",
-                   text="Try: 'Why has my range reduced over the last two weeks?', 'Show ADAS disengagements from yesterday', "
-                        "'What happened before the battery overheating warning?', 'Compare city and highway driving'.",
+                   text="I can answer questions about this car's own data. Try: 'What will I need to fix soon?', "
+                        "'Why has my range reduced over the last two weeks?', 'Can I reach Mysore?', 'How was my last trip?', "
+                        "'Is anything wrong with my car?' or 'Make a service report for my mechanic'.",
                    data={}, evidence=[])
     else:
         res = T.TOOLS[tool](**args)
     t1 = time.perf_counter()
+    if fu_note and tool:
+        res["followup"] = dict(of=FU.CTX[sid]["q"], how=fu_note)
+    if tool:
+        FU.remember(sid, (FU.CTX[sid]["q"] + " · " + q) if fu_note else q, tool, args, res)
     res["meta"] = dict(route=route, tool=tool, args={k: (v.isoformat(timespec="minutes") if isinstance(v, dt.datetime) else v)
                                                      for k, v in (args or {}).items()},
                        slm_raw=raw, ms_route=round((t_route - t0) * 1000, 1), ms_total=round((t1 - t0) * 1000, 1))
