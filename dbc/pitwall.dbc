@@ -1,0 +1,50 @@
+VERSION ""
+
+NS_ :
+
+BS_:
+
+BU_: VCU BMS TMS TPMS CHS HVAC CarSense
+
+BO_ 256 VCU_Drive: 8 VCU
+ SG_ VehSpd : 0|16@1+ (0.01,0) [0|250] "km/h" CarSense
+ SG_ Accel : 16|16@1- (0.001,0) [-10|10] "m/s2" CarSense
+ SG_ Grade : 32|16@1- (0.01,0) [-30|30] "%" CarSense
+ SG_ AccelPedal : 48|8@1+ (0.4,0) [0|100] "%" CarSense
+ SG_ BrakePedal : 56|8@1+ (0.4,0) [0|100] "%" CarSense
+
+BO_ 257 VCU_Motor: 8 VCU
+ SG_ MotorTorque : 0|16@1- (0.1,0) [-3000|3000] "Nm" CarSense
+ SG_ Odometer : 16|32@1+ (0.01,0) [0|9999999] "km" CarSense
+ SG_ TripCounter : 48|16@1+ (1,0) [0|65535] "" CarSense
+
+BO_ 512 BMS_Status: 8 BMS
+ SG_ PackV : 0|16@1+ (0.01,0) [0|600] "V" CarSense
+ SG_ PackI : 16|16@1- (0.1,0) [-1000|1000] "A" CarSense
+ SG_ SoC : 32|8@1+ (0.5,0) [0|100] "%" CarSense
+ SG_ CellTempMax : 40|8@1+ (0.5,-40) [-40|87] "degC" CarSense
+ SG_ OverTempWarn : 48|1@1+ (1,0) [0|1] "" CarSense
+
+BO_ 528 TMS_Thermal: 8 TMS
+ SG_ CoolantTemp : 0|8@1+ (0.5,-40) [-40|87] "degC" CarSense
+ SG_ PumpRpm : 8|16@1+ (1,0) [0|6000] "rpm" CarSense
+ SG_ WheelTempRL : 24|8@1+ (0.5,-40) [-40|87] "degC" CarSense
+
+BO_ 768 TPMS_Status: 8 TPMS
+ SG_ TpmsFL : 0|8@1+ (0.25,0) [0|63] "psi" CarSense
+ SG_ TpmsFR : 8|8@1+ (0.25,0) [0|63] "psi" CarSense
+ SG_ TpmsRL : 16|8@1+ (0.25,0) [0|63] "psi" CarSense
+ SG_ TpmsRR : 24|8@1+ (0.25,0) [0|63] "psi" CarSense
+
+BO_ 784 CHS_Steering: 8 CHS
+ SG_ SteerTorque : 0|16@1- (0.01,0) [-300|300] "Nm" CarSense
+ SG_ Wiper : 16|2@1+ (1,0) [0|3] "" CarSense
+
+BO_ 1024 HVAC_Status: 8 HVAC
+ SG_ AmbientT : 0|8@1+ (0.5,-40) [-40|87] "degC" CarSense
+ SG_ HvacPwr : 8|16@1+ (1,0) [0|10000] "W" CarSense
+ SG_ AuxPwr : 24|16@1+ (1,0) [0|5000] "W" CarSense
+
+CM_ BO_ 512 "Battery management system status, 10 Hz";
+CM_ SG_ 512 OverTempWarn "Set when max cell temperature exceeds 55 degC";
+CM_ SG_ 257 TripCounter "Increments at every ignition cycle";

@@ -1,0 +1,13 @@
+[Unit]
+Description=CarSense virtual CAN bus (vcan0) - same SocketCAN interface a real CAN HAT uses
+Before=pitwall.service pitwall-sim.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/sbin/modprobe vcan
+ExecStart=/bin/sh -c 'ip link show vcan0 >/dev/null 2>&1 || ip link add dev vcan0 type vcan'
+ExecStart=/bin/sh -c 'ip link set up vcan0'
+
+[Install]
+WantedBy=multi-user.target

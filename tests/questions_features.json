@@ -1,0 +1,22 @@
+[
+ {"q": "How much further could I go if I stuck to 80 km/h on the highway?", "tool": "what_if", "check": "whatif"},
+ {"q": "Would I gain range by setting the AC to 25 degrees?", "tool": "what_if", "check": "whatif"},
+ {"q": "If I pump the tyres to the right pressure, how many extra km do I get?", "tool": "what_if", "check": "whatif"},
+ {"q": "Range impact of carrying four passengers", "tool": "what_if", "check": "whatif"},
+ {"q": "When does my rear tyre become dangerous?", "tool": "forecast", "check": "fc_tyre"},
+ {"q": "What maintenance is coming up for my car?", "tool": "forecast", "check": "fc_any"},
+ {"q": "How many rupees is the brake issue costing me each month?", "tool": "forecast", "check": "fc_brake"},
+ {"q": "Is the cooling system likely to fail again?", "tool": "forecast", "check": "fc_pump"},
+ {"q": "Do I have enough charge to drive to Hosur and back?", "tool": "can_i_make_it", "check": "trip"},
+ {"q": "Can I make a 150 km round trip today?", "tool": "can_i_make_it", "check": "trip"},
+ {"q": "Will the battery last until Chikmagalur?", "tool": "can_i_make_it", "check": "trip"},
+ {"q": "Rate my driving on the last trip", "tool": "trip_report", "check": "coach"},
+ {"q": "How efficiently did I drive this week?", "tool": "trip_report", "check": "coach"},
+ {"q": "Give me tips to drive more economically", "tool": "trip_report", "check": "coach"},
+ {"q": "Did I drive smoothly yesterday?", "tool": "trip_report", "check": "coach"},
+ {"q": "Create a service report I can give the garage", "tool": "service_report", "check": "report"},
+ {"q": "I'm visiting the service centre tomorrow, what should I show them?", "tool": "service_report", "check": "report"},
+ {"q": "Print a summary of all the car's problems", "tool": "service_report", "check": "report"},
+ {"q": "Export a PDF of the diagnostics", "tool": "service_report", "check": "report"},
+ {"q": "Write up a health report for the vehicle", "tool": "service_report", "check": "report"}
+]

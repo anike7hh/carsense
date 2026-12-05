@@ -1,0 +1,11 @@
+python-can>=4.4
+cantools>=39
+duckdb>=1.1
+pandas>=2.1
+numpy>=1.26
+fastapi>=0.110
+uvicorn>=0.29
+psutil>=5.9
+pyserial>=3.5
+# Optional: the on-device SLM (see README for an easy install)
+# llama-cpp-python>=0.3
