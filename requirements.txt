@@ -7,5 +7,6 @@ fastapi>=0.110
 uvicorn>=0.29
 psutil>=5.9
 pyserial>=3.5
+opencv-python-headless>=4.8
 # Optional: the on-device SLM (see README for an easy install)
 # llama-cpp-python>=0.3

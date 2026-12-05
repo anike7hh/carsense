@@ -40,12 +40,12 @@ jobs:
                 echo '==== FAST PATH + SLM FALLBACK ====' && python tests/run_eval.py && \
                 echo '==== EVERY QUESTION THROUGH THE SLM ====' && python tests/run_eval.py --force-slm" | tee -a out/$M/benchmark.txt
           done
-      - name: Security self-test (PIN, encrypted storage, read-only CAN, no cloud)
+      - name: Security, camera and VHAL self-tests
         run: |
           set -o pipefail
           mkdir -p out/security
           docker run --rm --cpus=2 --memory=2g -e CARSENSE_ENCRYPT=1 -v "$PWD/out/security:/app/data" pitwall sh -c "\
-            python -m pitwall.sim.scenario > /dev/null && python tests/test_security.py" | tee out/security/benchmark.txt
+            python -m pitwall.sim.scenario > /dev/null && python tests/test_security.py && python tests/test_camera.py && python tests/test_vhal.py" | tee out/security/benchmark.txt
       - name: Voice benchmark (speech -> text -> answer), 2 CPU / 2 GB, with the 1.5B model loaded
         run: |
           set -o pipefail

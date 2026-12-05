@@ -40,6 +40,8 @@ h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:1px;co
 .bars div{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mute)}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .list{margin:8px 0;padding:0;list-style:none}.list li{padding:7px 0;border-bottom:1px solid var(--line);display:flex;gap:12px}.list li b{color:var(--blue);min-width:92px;font-weight:600}
+.list img.cam{width:128px;height:72px;border-radius:6px;object-fit:cover;border:1px solid var(--line)}
+body.safe.moving img.cam{display:none}
 .tl{position:relative;margin:10px 0 6px 6px;padding-left:18px;border-left:2px solid var(--line)}
 .tl div{margin:0 0 10px;position:relative}.tl div:before{content:"";position:absolute;left:-25px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--blue)}
 .tl div:last-child:before{background:var(--red)}.tl b{color:var(--yellow);margin-right:6px}
@@ -114,6 +116,7 @@ body.safe.moving #feed .card:nth-child(n+3){display:none}
    </div>
    <div class="gauge" style="margin-top:10px"><div class="l">Tyre pressure (psi)</div>
     <div class="tyres"><span id="t-fl">–</span><span id="t-fr">–</span><span id="t-rl">–</span><span id="t-rr">–</span></div></div>
+   <div class="note" id="vhal" style="margin-top:8px">Android VHAL —</div>
    <svg class="spark" id="spark" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
    <div class="note" style="margin-top:4px"><span style="color:var(--red)">━</span> cell temp &nbsp; <span style="color:var(--blue)">━</span> pump rpm · last 2 min</div>
   </div>
@@ -204,7 +207,7 @@ function viz(r){
  if(r.kind==="bars"&&d.bars){
   return `<div class="bars">${d.bars.map(b=>`<div style="width:${b.share}%;background:${COLORS[b.label]||"#5C7A99"}">${b.share>=12?b.share+"%":""}</div>`).join("")}</div>
   <div class="legend">${d.bars.map(b=>`<span><i style="background:${COLORS[b.label]||"#5C7A99"}"></i>${b.label} +${b.wh_km} Wh/km</span>`).join("")}</div>`;}
- if(r.kind==="list"&&d.items) return (d.series?spark(d.series,d.highlight,d.unit):"")+`<ul class="list">${d.items.map(i=>`<li><b>${esc(i.time)}</b><span>${esc(i.desc)}</span></li>`).join("")}</ul>`;
+ if(r.kind==="list"&&d.items) return (d.series?spark(d.series,d.highlight,d.unit):"")+`<ul class="list">${d.items.map(i=>`<li><b>${esc(i.time)}</b><span style="flex:1">${esc(i.desc)}</span>${i.frame?`<img class="cam" src="/api/frame/${+i.frame}" alt="camera frame" title="Front camera at the moment of disengagement">`:""}</li>`).join("")}</ul>`;
  if(r.kind==="timeline"&&d.timeline) return `<div class="tl">${d.timeline.map(p=>`<div><b>${esc(p.t)}</b>${esc(p.desc)}</div>`).join("")}</div>`;
  if(r.kind==="series"&&d.series) return spark(d.series,d.highlight,d.unit);
  if(r.kind==="forecast"&&(d.items||d.series)){const col={urgent:"var(--red)",soon:"var(--yellow)",ok:"var(--green)"};
@@ -301,6 +304,8 @@ async function live(){
  $("c-slm").className="chip"+(st==="ready"?" ok":"")+(st==="failed"?" warn":""); $("c-slm").title=d.sys.slm_error||d.sys.slm_backend||"";
  const as=d.sys.asr_state;
  $("c-asr").textContent= as==="ready" ? `Voice ${(d.sys.asr_model||"").replace("ggml-","").replace(".bin","")} ✓` : as==="loading" ? "Voice loading…" : as==="failed" ? "Voice failed" : (d.sys.asr ? "Voice (starts on first use)" : "Voice off");
+ const vh=d.sys.vhal||{};
+ $("vhal").innerHTML=vh.live?`<b style="color:var(--green)">●</b> Android VHAL (emulated): ${vh.props} properties · AC set ${vh.ac_set??"–"} °C · gear ${vh.gear??"–"} · cross-check with CAN ${vh.agree===null?"…":vh.agree?"✓ agrees":"⚠ mismatch"}`:"Android VHAL: no data";
  $("c-sec").textContent=d.sys.encrypted?"🔒 Encrypted · CAN read-only":"⚠ Not encrypted · CAN read-only";
  $("c-sec").className="chip"+(d.sys.encrypted?" ok":""); $("c-sec").title=d.sys.enc_info||"";
  $("c-asr").className="chip"+(as==="ready"?" ok":"")+(as==="failed"?" warn":""); $("c-asr").title=d.sys.asr_error||"";

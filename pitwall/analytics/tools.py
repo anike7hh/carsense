@@ -99,7 +99,8 @@ REASONS = {"RAIN_LANE_CONF_LOW": "lane lines not visible in rain", "DRIVER_OVERR
 
 
 def events(type="ADAS_DISENGAGE", start=None, end=None, plot=False):
-    df = db.q("SELECT ts, type, source, details, trip_id FROM events WHERE type = ? AND ts BETWEEN ? AND ? ORDER BY ts",
+    df = db.q("SELECT e.id, e.ts, e.type, e.source, e.details, e.trip_id, f.lane_score, f.verdict FROM events e "
+              "LEFT JOIN frames f ON f.event_id = e.id WHERE e.type = ? AND e.ts BETWEEN ? AND ? ORDER BY e.ts",
               [type, _ts(start), _ts(end)])
     name = EVENT_NAMES.get(type, type)
     period = _fmt_day(start) if pd.Timestamp(start).date() == pd.Timestamp(end).date() else f"{_fmt_day(start)} – {_fmt_day(end)}"
@@ -115,7 +116,11 @@ def events(type="ADAS_DISENGAGE", start=None, end=None, plot=False):
             desc = f"{d.get('code')} – {d.get('text')}"
         else:
             desc = ", ".join(f"{k}={v}" for k, v in d.items())
-        items.append(dict(time=pd.Timestamp(r["ts"]).strftime("%d %b %H:%M"), desc=desc, raw=d))
+        it = dict(time=pd.Timestamp(r["ts"]).strftime("%d %b %H:%M"), desc=desc, raw=d)
+        if type == "ADAS_DISENGAGE" and isinstance(r["verdict"], str):
+            it.update(frame=int(r["id"]), lane=f"camera: lane lines {r['verdict']} ({r['lane_score']:.0f}/100)")
+            it["desc"] = desc + f" · {it['lane']}"
+        items.append(it)
     n = len(items)
     txt = f"{n} {name}{'s' if n != 1 else ''} on {period}."
     if type == "ADAS_DISENGAGE":
@@ -125,6 +130,21 @@ def events(type="ADAS_DISENGAGE", start=None, end=None, plot=False):
             txt += f" Most common cause: {REASONS.get(top, top)} ({reasons.iloc[0]} of {n})."
         elif n > 1:
             txt += " Causes: " + "; ".join(REASONS.get(r, r) for r in reasons.index) + "."
+        cam = [i for i in items if "lane" in i]
+        if cam:                                   # does the front camera agree with what the ADAS reported?
+            lane_reason = [i for i in cam if i["raw"].get("reason") in ("RAIN_LANE_CONF_LOW", "FADED_LANE_MARKINGS")]
+            agree = sum("not visible" in i["lane"] or "faint" in i["lane"] for i in lane_reason)
+            clear_override = sum("clearly visible" in i["lane"] for i in cam if i["raw"].get("reason") == "DRIVER_OVERRIDE")
+            parts = []
+            if lane_reason:
+                parts.append(f"the front camera confirms the lane lines were hard to see in {agree} of {len(lane_reason)} lane-related cases")
+            if clear_override:
+                parts.append(f"in {clear_override} driver take-over{'s' if clear_override > 1 else ''} the lanes were clearly visible, "
+                             f"so lane assist was working and the driver chose to steer")
+            if parts:
+                txt += " Camera check: " + "; ".join(parts) + "."
+                if lane_reason and agree < len(lane_reason):
+                    txt += " Where the camera saw clear lines but ADAS reported low confidence, have the camera calibration checked."
     data = dict(items=items)
     days = pd.date_range(pd.Timestamp(start).normalize(), pd.Timestamp(end).normalize(), freq="D")
     if plot and len(days) >= 2:                          # per-day count chart, only when asked for
@@ -133,7 +153,8 @@ def events(type="ADAS_DISENGAGE", start=None, end=None, plot=False):
         busiest = max(series, key=lambda x: x["v"])
         data.update(series=series, highlight=[dict(day=busiest["day"], label="busiest day")], unit=f"{name}s per day")
     return dict(tool="events", kind="list", headline=f"{n} {name}{'s' if n != 1 else ''}", text=txt,
-                data=data, evidence=["SOME/IP ADAS events" if type == "ADAS_DISENGAGE" else "event log", "ADAS_State", "Wiper", "SteerTorque", period][:4 if type == "ADAS_DISENGAGE" else 2])
+                data=data, evidence=(["SOME/IP ADAS events", "Front camera (event frames)", "Wiper", "SteerTorque", period] if type == "ADAS_DISENGAGE"
+                          else ["event log", period]))
 
 
 # ---------------------------------------------------------------- energy ledger
@@ -409,8 +430,18 @@ def status():
     rng = r["soc"] / 100 * VEH["usable_kwh"] * 1000 / whkm
     txt = (f"Battery {r['soc']:.0f}% – about {rng:.0f} km of range at your recent average of {whkm:.0f} Wh/km. "
            f"Cell temperature {r['cell_temp_max']:.0f} °C. Tyres {r['tpms_fl']:.0f}/{r['tpms_fr']:.0f}/{r['tpms_rl']:.0f}/{r['tpms_rr']:.0f} psi.")
+    ev = ["BMS_SoC", "Trip ledger (7 days)", "TPMS"]
+    try:                                         # Android VHAL adds what CAN doesn't carry (cluster range, AC set-point)
+        from ..collectors.collectors import VHAL_STATE
+        v = VHAL_STATE["values"]
+        if "range_km" in v:
+            txt += f" The instrument cluster shows {v['range_km']:.0f} km (Android VHAL)"
+            txt += f"; AC set to {v['ac_set_c']:.0f} °C." if "ac_set_c" in v else "."
+            ev.append("Android VHAL")
+    except Exception:
+        pass
     return dict(tool="status", kind="value", headline=f"{rng:.0f} km range", sub=f"{r['soc']:.0f}% battery", text=txt,
-                data=dict(value=float(rng)), evidence=["BMS_SoC", "Trip ledger (7 days)", "TPMS"])
+                data=dict(value=float(rng)), evidence=ev)
 
 
 def _nodata(start, end):

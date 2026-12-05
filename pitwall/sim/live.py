@@ -20,7 +20,7 @@ from .drive import make_trip
 from . import someip
 from ..config import SIM_STATE_PATH, DBC_PATH, CONTROL_PATH, QNX_LOG_PATH, CAN_INTERFACE, CAN_CHANNEL, SOMEIP_HOST, SOMEIP_PORT, CELL_TEMP_WARN
 
-DEFAULT_CONTROL = dict(tyre_rl=36.0, ambient=29.0, ac_auto=True, pump_health=1.0, brake_drag=0.0, hill=False,
+DEFAULT_CONTROL = dict(ac_set=22.0, tyre_rl=36.0, ambient=29.0, ac_auto=True, pump_health=1.0, brake_drag=0.0, hill=False,
                        rain=False, aggressive=False, adas_disengage=0, adas_reason="DRIVER_OVERRIDE", speedup=1.0,
                        ext_cell_temp=None, ext_pump_rpm=None, ext_tyre_rl=None)
 
@@ -145,6 +145,7 @@ class LiveSim(threading.Thread):
             if k_tick % 10 == 0:                        # 1 Hz frames
                 self.send("TPMS_Status", TpmsFL=36.0, TpmsFR=36.0, TpmsRL=rl, TpmsRR=36.0)
                 self.send("HVAC_Status", AmbientT=amb, HvacPwr=hv, AuxPwr=250.0)
+                self.vhal_tick(s, amb, rl, c)
             # SOME/IP: navigation road type on change, ADAS events on request
             if tr["road"][i] != road:
                 road = tr["road"][i]
@@ -168,6 +169,27 @@ class LiveSim(threading.Thread):
             if sleep > 0:
                 time.sleep(sleep)
             last = time.perf_counter()
+
+    def vhal_tick(self, s, amb, rl, c):
+        """Plays the Android Automotive side: forwards VHAL properties (VehiclePropValue JSON) at 1 Hz."""
+        from .. import vhal as V
+        P = V.P
+        kpa = V.KPA_PER_PSI
+        vals = [V.value(P["PERF_VEHICLE_SPEED"], 0, round(s["speed"] / 3.6, 3)),
+                V.value(P["PERF_ODOMETER"], 0, round(s["odo"], 2)),
+                V.value(P["EV_BATTERY_LEVEL"], 0, round(s["soc"] / 100 * 40000, 0)),
+                V.value(P["RANGE_REMAINING"], 0, round(s["soc"] / 100 * 40000 / 150 * 1000, 0)),
+                V.value(P["ENV_OUTSIDE_TEMPERATURE"], 0, round(amb, 1)),
+                V.value(P["HVAC_TEMPERATURE_SET"], V.SEAT_ROW_1_LEFT, float(c.get("ac_set", 22.0))),
+                V.value(P["HVAC_AC_ON"], V.SEAT_ROW_1_LEFT, bool(c["ac_auto"])),
+                V.value(P["GEAR_SELECTION"], 0, 0x0008)]
+        for area, psi in ((0x1, 36.0), (0x2, 36.0), (0x8, rl), (0x4, 36.0)):
+            vals.append(V.value(P["TIRE_PRESSURE"], area, round(psi * kpa, 1)))
+        msg = "\n".join(json.dumps(dict(v, timestamp=time.time_ns())) for v in vals).encode()
+        try:
+            self.udp.sendto(msg, (V.VHAL_HOST, V.VHAL_PORT))
+        except OSError:
+            pass
 
     def stop(self):
         self.stop_flag.set()

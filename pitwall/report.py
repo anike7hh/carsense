@@ -224,6 +224,17 @@ def build(now=None):
         reasons = pd.Series([json.loads(d).get("reason") for d in g["adas"]["details"]]).value_counts()
         P.append("<table><tr><th>Reason</th><th>Count</th></tr>" + "".join(
             f"<tr><td>{E(T.REASONS.get(k, k))}</td><td>{v}</td></tr>" for k, v in reasons.items()) + "</table>")
+        fr = db.q("SELECT e.ts, e.details, f.jpeg, f.verdict, f.lane_score FROM events e JOIN frames f ON f.event_id = e.id "
+                  "WHERE e.type='ADAS_DISENGAGE' ORDER BY e.ts DESC LIMIT 4")
+        if len(fr):
+            import base64
+            cells = "".join(
+                f"<td style='border:0;width:25%'><img src='data:image/jpeg;base64,{base64.b64encode(bytes(x.jpeg)).decode()}' "
+                f"style='width:100%;border-radius:4px'><br><span class='muted'>{pd.Timestamp(x.ts):%d %b %H:%M} · "
+                f"{E(T.REASONS.get(json.loads(x.details).get('reason'), ''))}<br>camera: lanes {E(x.verdict)} ({x.lane_score:.0f}/100)</span></td>"
+                for x in fr.itertuples())
+            P.append(f"<p class='muted' style='margin:8px 0 2px'>Front-camera frames kept at each disengagement (320×180, deleted after 30 days):</p>"
+                     f"<table><tr>{cells}</tr></table>")
         if reasons.get("FADED_LANE_MARKINGS", 0) + reasons.get("RAIN_LANE_CONF_LOW", 0) >= 3:
             P.append('<p class="muted">Recurring low lane-confidence: inspect/clean the front camera and windscreen area.</p>')
     else:

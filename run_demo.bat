@@ -18,11 +18,11 @@ echo First run: installing packages. This takes 2-3 minutes and needs internet o
 
 :update
 REM ---- 2b. one-time update for this version (newer packages + database encryption); needs internet once
-if exist ".venv\carsense_v3.ok" goto run
+if exist ".venv\carsense_v4.ok" goto run
 echo Updating CarSense packages (one time, needs internet)...
 ".venv\Scripts\python.exe" -m pip install -U -r requirements.txt || goto fail
 ".venv\Scripts\python.exe" -m pitwall.security --setup
-echo ok> ".venv\carsense_v3.ok"
+echo ok> ".venv\carsense_v4.ok"
 
 :run
 REM ---- 3. open the browser after 15 s and start CarSense

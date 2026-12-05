@@ -18,7 +18,7 @@ from .config import ROOT, CAN_INTERFACE, MODEL_PATH
 from .store import db
 from .llm import router
 from . import voice, security
-from .collectors.collectors import CanCollector, SomeIpCollector, LogCollector, STATE, LIVE_1HZ
+from .collectors.collectors import CanCollector, SomeIpCollector, LogCollector, VhalCollector, STATE, LIVE_1HZ, VHAL_STATE
 from .sim.live import LiveSim, load_control, save_control, defaults
 
 STATIC = ROOT / "pitwall" / "ui" / "static"
@@ -72,6 +72,17 @@ def service_report(request: Request):
         return HTMLResponse(PIN_PAGE, status_code=401, headers={"Cache-Control": "no-store"})
     from .report import build
     return HTMLResponse(build(), headers={"Cache-Control": "no-store, max-age=0"})
+
+
+@app.get("/api/frame/{event_id}")
+def frame(event_id: int):
+    """One low-resolution camera frame kept for an ADAS event (stored encrypted, deleted after 30 days)."""
+    from . import camera
+    jpg = camera.frame_jpeg(event_id)
+    if jpg is None:
+        return JSONResponse(dict(error="no frame"), status_code=404)
+    from fastapi.responses import Response
+    return Response(jpg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/login")
@@ -139,7 +150,10 @@ def live():
                          slm_state=router.STATUS["state"], slm_backend=router.STATUS["backend"], slm_error=router.STATUS["error"],
                          asr=voice.available(), asr_state=voice.STATUS["state"], asr_model=voice.STATUS["model"],
                          asr_error=voice.STATUS["error"], encrypted=db.ENCRYPTION["on"], enc_info=db.ENCRYPTION["reason"],
-                         can_read_only=True))
+                         can_read_only=True,
+                         vhal=dict(live=bool(VHAL_STATE["last"] and time.time() - VHAL_STATE["last"] < 3),
+                                   props=len(VHAL_STATE["values"]), agree=all(VHAL_STATE["check"].values()) if VHAL_STATE["check"] else None,
+                                   ac_set=VHAL_STATE["values"].get("ac_set_c"), gear=VHAL_STATE["values"].get("gear"))))
 
 
 @app.get("/api/control")
@@ -171,11 +185,16 @@ def main():
                 f.unlink()
                 print(f"Removed old unencrypted file {f.name}")
     empty = db.q("SELECT count(*) n FROM warm")["n"][0] == 0
+    if not empty and db.q("SELECT count(*) n FROM frames")["n"][0] == 0 and \
+            db.q("SELECT count(*) n FROM events WHERE type='ADAS_DISENGAGE'")["n"][0] > 0:
+        empty = True                              # history from an older version without camera frames -> rebuild once
     if a.regen or empty:
         from .sim.scenario import generate
         print("Generating 4 weeks of simulated driving history ...")
         generate(dt.date.today() - dt.timedelta(days=1), verbose=False)
-    for c in (CanCollector(), SomeIpCollector(), LogCollector()):
+    from . import camera
+    camera.purge()                                # camera frames older than 30 days are deleted
+    for c in (CanCollector(), SomeIpCollector(), LogCollector(), VhalCollector()):
         c.start()
     if not a.no_sim:
         tmax = db.q("SELECT coalesce(max(trip_id), 0) t FROM warm")["t"][0]

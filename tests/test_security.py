@@ -74,7 +74,7 @@ def main():
     check("database encryption active", db.ENCRYPTION["on"], db.ENCRYPTION["reason"])
     if db.ENCRYPTION["on"]:
         data = path.read_bytes()
-        leaks = [w for w in (b"P0A7E", b"DRIVER_OVERRIDE", b"coolant pump", b"BMS_OVERTEMP") if w in data]
+        leaks = [w for w in (b"P0A7E", b"DRIVER_OVERRIDE", b"coolant pump", b"BMS_OVERTEMP", b"JFIF") if w in data]   # JFIF = camera JPEG
         check("no readable vehicle data in the file", not leaks, f"{len(data) / 1e6:.0f} MB scanned, leaks: {leaks or 'none'}")
         try:
             duckdb.connect(str(path), read_only=True).execute("SELECT count(*) FROM warm").fetchone()

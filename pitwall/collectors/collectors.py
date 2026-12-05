@@ -175,10 +175,57 @@ class SomeIpCollector(threading.Thread):
                 STATE["road_type"] = someip.decode_road(m["payload"])
             elif m["service"] == someip.SVC_ADAS:
                 d = someip.decode_adas(m["payload"])
+                now = dt.datetime.now()
                 with db.lock():
-                    db.connect().execute("INSERT INTO events (ts,type,source,severity,trip_id,details) VALUES (?,?,?,?,?,?)",
-                                         [dt.datetime.now(), "ADAS_DISENGAGE", "SOME/IP", "info", STATE["trip_id"],
-                                          json.dumps(dict(reason=d["reason"], speed_kmh=d["speed_kmh"], weather=d["weather"]))])
+                    eid = db.connect().execute("INSERT INTO events (ts,type,source,severity,trip_id,details) VALUES (?,?,?,?,?,?) RETURNING id",
+                                               [now, "ADAS_DISENGAGE", "SOME/IP", "info", STATE["trip_id"],
+                                                json.dumps(dict(reason=d["reason"], speed_kmh=d["speed_kmh"], weather=d["weather"]))]).fetchone()[0]
+                try:                                     # keep ONE front-camera frame for this event + lane-visibility check
+                    from .. import camera
+                    camera.on_adas_event(eid, now, d["reason"], d["weather"] == "rain")
+                except Exception as ex:
+                    print("camera snapshot failed:", ex)
+
+
+VHAL_STATE = {"props": 0, "last": None, "values": {}, "check": {}}
+
+
+class VhalCollector(threading.Thread):
+    """Android Automotive VHAL properties (forwarded by an Android-side service, JSON VehiclePropValues over a
+    local socket). Adds data CAN doesn't carry and cross-checks the values that both paths report."""
+    def __init__(self):
+        super().__init__(daemon=True, name="vhal-collector")
+        from .. import vhal
+        self.v = vhal
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind((vhal.VHAL_HOST, vhal.VHAL_PORT))
+        self.sock.settimeout(0.5)
+
+    def run(self):
+        while True:
+            try:
+                data, _ = self.sock.recvfrom(8192)
+            except socket.timeout:
+                continue
+            for line in data.decode(errors="ignore").splitlines():
+                try:
+                    r = self.v.decode(json.loads(line))
+                except ValueError:
+                    continue
+                if r:
+                    VHAL_STATE["values"][r[0]] = r[1]
+                    VHAL_STATE["props"] += 1
+            VHAL_STATE["last"] = time.time()
+            v = VHAL_STATE["values"]
+            # data-integrity cross-check: two independent paths (CAN vs Android VHAL) must agree
+            chk = {}
+            if "speed_kmh" in v:
+                chk["speed"] = abs(v["speed_kmh"] - STATE["speed"]) < 3
+            if "ambient_c" in v:
+                chk["ambient"] = abs(v["ambient_c"] - STATE["ambient_t"]) < 1
+            if "tyre_rl_psi" in v:
+                chk["tyre_rl"] = abs(v["tyre_rl_psi"] - STATE["tpms_rl"]) < 1
+            VHAL_STATE["check"] = chk
 
 
 class LogCollector(threading.Thread):

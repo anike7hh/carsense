@@ -34,7 +34,9 @@ def model_path():
     env = os.environ.get("CARSENSE_ASR_MODEL")
     if env:
         return Path(env)
-    for name in ("ggml-base.en.bin", "ggml-base.en-q5_1.bin", "ggml-tiny.en.bin", "ggml-tiny.en-q5_1.bin"):
+    # tiny.en first: measured on 2 ARM cores it answers in 0.8 s (p95 1.4 s) at the same 95% accuracy as base.en,
+    # while base.en sometimes loops on short commands (p95 7.7 s). base.en only if chosen via CARSENSE_ASR_MODEL.
+    for name in ("ggml-tiny.en.bin", "ggml-tiny.en-q5_1.bin", "ggml-base.en.bin", "ggml-base.en-q5_1.bin"):
         if (ROOT / "models" / name).exists():
             return ROOT / "models" / name
     return None

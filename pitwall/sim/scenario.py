@@ -150,6 +150,15 @@ def generate(end_date: dt.date, days=28, seed=7, verbose=True):
         con.register("lb", pd.DataFrame(labels))
         con.execute("INSERT INTO labels SELECT start_ts, end_ts, fault, detail FROM lb")
         con.unregister("lb")
+        # one camera frame per ADAS disengagement (event snapshot, never video)
+        from .. import camera
+        crng = np.random.default_rng(7)
+        for r in con.execute("SELECT id, ts, details FROM events WHERE type='ADAS_DISENGAGE'").fetchall():
+            d = json.loads(r[2])
+            img, src = camera.capture(d.get("reason", ""), d.get("weather") == "rain", crng)
+            chk = camera.lane_check(img)
+            ok, jpg = __import__("cv2").imencode(".jpg", img, [1, 70])
+            con.execute("INSERT INTO frames VALUES (?,?,?,?,?,?)", [r[0], r[1], jpg.tobytes(), float(chk["score"]), chk["verdict"], src])
         # flight-recorder snapshots for historical warnings (1 Hz history: +-120 s)
         for ts in snaps_req:
             eid = con.execute("SELECT id FROM events WHERE type='BMS_OVERTEMP' AND ts=?", [ts]).fetchone()[0]

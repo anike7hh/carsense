@@ -92,15 +92,23 @@ model answers in ~0.6 s (p95 ~1.0 s), peak RAM 1.3 GB. With Qwen2.5-0.5B: 60 %. 
   LISTEN-ONLY (`deploy/pi/use-can-hat.sh`), so it cannot even ACK a frame.
 * **No cloud / isolation (Pi)** – `pitwall.service` runs with no privileges, a read-only system and a kernel firewall
   that allows only this device and the local network (`deploy/pi/check.sh` prints the systemd exposure score).
+* **Camera** – only one 320×180 frame per ADAS disengagement is kept (no video), inside the encrypted database,
+  deleted after 30 days. A lane-visibility check (OpenCV edges + Hough lines, ~1 ms) confirms or questions the ADAS
+  reason. Simulated dashcam by default; a real camera with `CARSENSE_CAMERA=0` (or a video file path). `python tests/test_camera.py`.
+* **Android Vehicle HAL** – `pitwall/vhal.py` reads VHAL properties (AOSP property IDs, e.g. PERF_VEHICLE_SPEED
+  0x11600207, TIRE_PRESSURE 0x17600309, HVAC_TEMPERATURE_SET 0x15600503) forwarded as JSON VehiclePropValues over a
+  local socket. Adds cluster range / AC set-point / gear and cross-checks speed, outside temperature and tyre pressure
+  against CAN. In the demo the simulator plays the Android side (shown as "emulated"). `python tests/test_vhal.py`.
 * Proof: `python tests/test_security.py` (16 checks; also runs in the GitHub ARM workflow).
 
 ### Offline voice input (push-to-talk 🎙)
 Speech is recognised **on the device** by whisper.cpp – the audio never leaves the car.
 1. From https://github.com/ggml-org/whisper.cpp/releases (latest → Assets) download the Windows file ending in
    **`bin-x64.zip`**, make a folder **`whisper.cpp`** in this project and extract it there (so a `whisper-server.exe` is inside).
-2. From https://huggingface.co/ggerganov/whisper.cpp/tree/main download **`ggml-base.en.bin`** (142 MB, laptop / Pi 5)
-   or **`ggml-tiny.en.bin`** (75 MB, Pi 4) into `models/`.
-3. Restart – the header chip shows **Voice base.en ✓**. Tap 🎙, ask, and stop talking: it sends after 1.3 s of silence.
+2. From https://huggingface.co/ggerganov/whisper.cpp/tree/main download **`ggml-tiny.en.bin`** (75 MB) into `models/`.
+   Measured on 2 ARM cores: 0.8 s typical / 1.4 s p95, 95% correct. (base.en: same accuracy but 1.6 s typical and occasional
+   7–15 s loops on short commands – not recommended.)
+3. Restart – the header chip shows **Voice tiny.en ✓**. Tap 🎙, ask, and stop talking: it sends after 1.3 s of silence.
    (The microphone only works when the page is opened as http://127.0.0.1:8000 or localhost.)
 4. Benchmark: `python tests/bench_voice.py` (speaks 10 questions in 2 synthetic voices with espeak-ng; also runs in the GitHub ARM workflow).
 On the Pi, `install.sh` builds whisper.cpp and downloads tiny.en automatically (skip with `NO_VOICE=1`).

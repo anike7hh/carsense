@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS events (
   severity VARCHAR, trip_id INTEGER, details VARCHAR
 );
 CREATE TABLE IF NOT EXISTS logs (ts TIMESTAMP, source VARCHAR, level VARCHAR, text VARCHAR);
+CREATE TABLE IF NOT EXISTS frames (event_id BIGINT, ts TIMESTAMP, jpeg BLOB, lane_score DOUBLE, verdict VARCHAR, source VARCHAR);
 CREATE TABLE IF NOT EXISTS snapshots (
   event_id BIGINT, ts TIMESTAMP, {", ".join(f"{s} DOUBLE" for s in SIGNALS)}
 );
