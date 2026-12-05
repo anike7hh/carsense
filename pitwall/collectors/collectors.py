@@ -32,11 +32,31 @@ HOT = deque(maxlen=10 * 660)          # 10 Hz x 11 min
 LIVE_1HZ = deque(maxlen=180)          # for the UI gauges
 
 
+class ReadOnlyBus:
+    """CarSense may only LISTEN to the vehicle bus. This wrapper has no working send path, so no code in
+    CarSense (or a prompt-injected model) can ever put a frame on the car's network. On real hardware the CAN
+    controller is also set to listen-only (deploy/pi/use-can-hat.sh), so even the chip cannot transmit or ACK."""
+
+    def __init__(self, bus):
+        self._bus = bus
+
+    def recv(self, timeout=None):
+        return self._bus.recv(timeout=timeout)
+
+    def send(self, *a, **k):
+        raise PermissionError("CarSense is read-only on the vehicle bus - transmitting is not allowed")
+
+    send_periodic = send
+
+    def shutdown(self):
+        self._bus.shutdown()
+
+
 class CanCollector(threading.Thread):
     def __init__(self):
         super().__init__(daemon=True, name="can-collector")
         self.dbc = cantools.database.load_file(str(DBC_PATH))
-        self.bus = can.Bus(interface=CAN_INTERFACE, channel=CAN_CHANNEL, receive_own_messages=False)
+        self.bus = ReadOnlyBus(can.Bus(interface=CAN_INTERFACE, channel=CAN_CHANNEL, receive_own_messages=False))
         self.ids = {m.frame_id for m in self.dbc.messages}
         self.second_buf, self.warm_buf, self.pending_snaps = [], [], []
         self.cur_second = None

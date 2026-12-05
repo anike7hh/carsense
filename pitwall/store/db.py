@@ -1,7 +1,26 @@
 """DuckDB storage: warm tier (1 Hz history), events, logs, flight-recorder snapshots, trip ledger."""
+import os
 import threading
 import duckdb
 from ..config import DB_PATH, DATA_DIR, THREADS, DB_MEMORY
+
+ENC_PATH = DATA_DIR / "carsense.duckdb"          # encrypted database (used when encryption is available)
+ENCRYPTION = {"on": False, "reason": "not opened yet"}
+
+
+def _open_encrypted(path):
+    """AES-encrypted DuckDB file. Needs DuckDB >= 1.4 + its crypto extension (python -m pitwall.security --setup)."""
+    from .. import security
+    con = duckdb.connect(config={"threads": THREADS, "memory_limit": DB_MEMORY})
+    if os.environ.get("CARSENSE_UNSAFE_CRYPTO_TEST") == "1":      # developer self-test only, never in the car
+        con.execute("SET force_mbedtls_unsafe = 'true'")
+    else:
+        con.execute("LOAD httpfs")
+    key = security.db_key().replace("'", "''")
+    p = str(path).replace("'", "''")
+    con.execute(f"ATTACH '{p}' AS car (ENCRYPTION_KEY '{key}')")
+    con.execute("USE car")
+    return con
 
 SIGNALS = [
     "speed", "accel", "grade", "accel_pedal", "brake_pedal", "motor_torque",
@@ -56,19 +75,36 @@ _lock = threading.RLock()
 _con = None
 
 
-def connect(path=DB_PATH, fresh=False):
-    """One shared connection per process (DuckDB allows a single writer process)."""
+def connect(path=None, fresh=False):
+    """One shared connection per process (DuckDB allows a single writer process).
+    CARSENSE_ENCRYPT: auto (default: encrypt when the crypto extension is installed) | 1 (required) | 0 (off)."""
     global _con
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    mode = os.environ.get("CARSENSE_ENCRYPT", "auto")
+    if path is None:
+        path = ENC_PATH if mode != "0" else DB_PATH
     if fresh:
         if _con is not None:
             _con.close()
             _con = None
-        for f in (path, path.with_name(path.name + ".wal")):   # also drop the write-ahead log
+        for f in {path, ENC_PATH, DB_PATH} | {x.with_name(x.name + ".wal") for x in (path, ENC_PATH, DB_PATH)}:   # + WAL
             if f.exists():
                 f.unlink()
     if _con is None or fresh:
-        _con = duckdb.connect(str(path), config={"threads": THREADS, "memory_limit": DB_MEMORY})
+        _con = None
+        if mode != "0" and path == ENC_PATH:
+            try:
+                _con = _open_encrypted(path)
+                ENCRYPTION.update(on=True, reason="AES-256 (DuckDB database encryption)")
+            except Exception as ex:
+                if mode == "1":
+                    raise
+                ENCRYPTION.update(on=False, reason=f"encryption unavailable ({str(ex)[:90]}) - run: python -m pitwall.security --setup")
+                path = DB_PATH
+        if _con is None:
+            _con = duckdb.connect(str(path), config={"threads": THREADS, "memory_limit": DB_MEMORY})
+            if mode == "0":
+                ENCRYPTION.update(on=False, reason="switched off (CARSENSE_ENCRYPT=0)")
         _con.execute(_SCHEMA)
     return _con
 
@@ -81,4 +117,6 @@ def q(sql, params=None):
     """Run a read query and return a pandas DataFrame (thread-safe)."""
     with _lock:
         cur = connect().cursor()
+        if ENCRYPTION["on"]:
+            cur.execute("USE car")                 # a new cursor starts in the in-memory catalog
         return cur.execute(sql, params or []).df()

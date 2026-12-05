@@ -22,6 +22,7 @@ echo "== 2/6 python environment"
 sudo -u "$USR" python3 -m venv "$DIR/.venv"
 sudo -u "$USR" "$DIR/.venv/bin/pip" install -q --upgrade pip
 sudo -u "$USR" "$DIR/.venv/bin/pip" install -q -r "$DIR/requirements.txt"
+sudo -u "$USR" "$DIR/.venv/bin/python" -m pitwall.security --setup   # crypto for the encrypted database
 
 if [ "$NO_LLM" -eq 0 ]; then
   echo "== 3/6 llama.cpp (compiles on the Pi: ~10 min on Pi 5, ~25 min on Pi 4)"

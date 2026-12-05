@@ -4,7 +4,7 @@
 <style>
 :root{--bg:#0B1624;--panel:#122238;--panel2:#16304D;--line:#24405F;--text:#E6EEF7;--mute:#8FA6BF;--blue:#2EA8E6;--orange:#F07A2E;--green:#3CC58A;--red:#F0504A;--yellow:#F6B02E}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px}
-header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);background:#0E1C2F;position:sticky;top:0;z-index:5}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 20px;border-bottom:1px solid var(--line);background:#0E1C2F;position:sticky;top:0;z-index:5}
 .logo{font-weight:800;font-size:20px;letter-spacing:.3px}.logo b{color:var(--orange)}
 .chip{font-size:12px;padding:4px 10px;border-radius:20px;background:var(--panel2);color:var(--mute);white-space:nowrap}
 .chip.ok{color:var(--green)}.chip.warn{background:var(--red);color:#fff}
@@ -61,6 +61,11 @@ svg.spark{width:100%;height:70px;background:#0F2034;border-radius:12px;margin-to
 .btns button.on{border-color:var(--orange);color:var(--orange)}
 .btns button.red{background:var(--red);border-color:var(--red);color:#fff}
 .note{font-size:11.5px;color:var(--mute);margin-top:8px}
+#pinbox{position:fixed;inset:0;background:rgba(5,10,18,.75);display:none;place-items:center;z-index:20}
+#pinbox.show{display:grid}#pinbox form{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px 28px;text-align:center;min-width:280px}
+#pinbox input{font-size:26px;width:170px;text-align:center;letter-spacing:8px;padding:8px;border-radius:10px;border:1px solid var(--line);background:#0B1624;color:#fff}
+#pinbox .b{margin-top:12px;display:flex;gap:8px;justify-content:center}#pinbox button{border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer}
+#pinbox .ok{background:var(--orange);color:#fff}#pinbox .no{background:var(--panel2);color:var(--text)}#pinmsg{color:var(--red);min-height:18px;font-size:13px;margin-top:8px}
 .hbtn{background:var(--panel2);color:var(--mute);border:1px solid var(--line);border-radius:18px;padding:5px 12px;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
 .hbtn.on{color:#fff;background:var(--green);border-color:var(--green)}
 .svc-only{display:none}body.service .svc-only{display:inline-block}
@@ -81,6 +86,7 @@ body.safe.moving #feed .card:nth-child(n+3){display:none}
  <span class="chip" id="c-ram">RAM —</span>
  <span class="chip" id="c-slm">SLM —</span>
  <span class="chip" id="c-asr">Voice —</span>
+ <span class="chip" id="c-sec" title="Privacy &amp; safety">🔒 —</span>
  <span class="chip warn" id="c-warn" style="display:none">⚠ BATTERY OVER-TEMP</span>
  <div class="grow"></div>
  <a class="hbtn svc-only" id="b-report" href="/report" target="_blank" title="Printable one-page report for the mechanic">📄 Service report</a>
@@ -121,12 +127,15 @@ body.safe.moving #feed .card:nth-child(n+3){display:none}
     <button id="b-hill">⛰ Steep hill</button><button id="b-rain">🌧 Rain</button><button id="b-aggr">🏁 Aggressive driver</button>
     <button id="b-adas">ADAS disengage</button>
     <button data-sp="1">×1</button><button data-sp="5">×5</button><button data-sp="20">×20 time</button>
-    <button id="b-overheat" class="red">Overheat scenario</button><button id="b-reset">Reset</button>
+    <button id="b-overheat" class="red">Overheat scenario</button><button id="b-reset">Reset</button><button id="b-pin">🔑 Change PIN</button>
    </div>
    <div class="note">Aggressive driver applies from the next trip - use ×5 speed for it (one trip ≈ 4 min). Every change here becomes real CAN / SOME/IP traffic from the simulator (or comes from the ESP32 knobs).</div>
   </div>
  </aside>
 </main>
+<div id="pinbox"><form id="pinform"><h3 id="pintitle" style="text-transform:none;font-size:15px;color:var(--text)">🔒 Service mode – enter PIN</h3>
+ <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"><div id="pinmsg"></div>
+ <div class="b"><button type="button" class="no" id="pincancel">Cancel</button><button class="ok">Unlock</button></div></form></div>
 <script>
 const SUGS=["How was my last trip?","Can I reach Mysore?","What will I need to fix soon?","What if I drive at 80 instead of 95 on the highway?","Why has my driving range reduced over the last two weeks?","When did fuel efficiency show the largest drop?",
 "Show all ADAS disengagement events from yesterday.","What happened before the battery overheating warning?",
@@ -136,8 +145,20 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 SUGS.forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>{$("q").value=s;ask()};$("sugs").appendChild(b)});
 $("go").onclick=ask;$("q").addEventListener("keydown",e=>{if(e.key==="Enter")ask()});
-$("m-drv").onclick=()=>{document.body.classList.remove("service");$("m-drv").classList.add("on");$("m-svc").classList.remove("on")};
-$("m-svc").onclick=()=>{document.body.classList.add("service");$("m-svc").classList.add("on");$("m-drv").classList.remove("on")};
+// ---- Driver mode is open; Service mode needs the service PIN (checked on the server, session cookie)
+function setMode(svc){document.body.classList.toggle("service",svc);$("m-svc").classList.toggle("on",svc);$("m-drv").classList.toggle("on",!svc)}
+let PINMODE="login";
+function askPin(mode){PINMODE=mode||"login";$("pintitle").textContent=PINMODE==="change"?"🔑 Choose a new service PIN (4–8 digits)":"🔒 Service mode – enter PIN";
+ $("pin").value="";$("pinmsg").textContent="";$("pinbox").classList.add("show");setTimeout(()=>$("pin").focus(),50)}
+$("pincancel").onclick=()=>$("pinbox").classList.remove("show");
+$("pinform").onsubmit=async e=>{e.preventDefault();
+ const r=await fetch(PINMODE==="change"?"/api/pin":"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:$("pin").value})});
+ const j=await r.json(); if(!j.ok){$("pinmsg").textContent=j.error||"Wrong PIN";$("pin").value="";return}
+ $("pinbox").classList.remove("show"); if(PINMODE==="change"){note("Service PIN changed","Use the new PIN next time you open Service mode.");askPin("login")} else setMode(true)};
+$("m-svc").onclick=async()=>{const s=await (await fetch("/api/session")).json(); s.service?setMode(true):askPin()};
+$("m-drv").onclick=async()=>{await fetch("/api/logout",{method:"POST"});setMode(false)};     // leaving Service mode locks it
+$("b-pin").onclick=()=>askPin("change");
+fetch("/api/session").then(r=>r.json()).then(s=>setMode(!!s.service));
 
 async function ask(spoken){
  const q=(typeof spoken==="string"?spoken:$("q").value).trim(); if(!q)return;
@@ -280,6 +301,8 @@ async function live(){
  $("c-slm").className="chip"+(st==="ready"?" ok":"")+(st==="failed"?" warn":""); $("c-slm").title=d.sys.slm_error||d.sys.slm_backend||"";
  const as=d.sys.asr_state;
  $("c-asr").textContent= as==="ready" ? `Voice ${(d.sys.asr_model||"").replace("ggml-","").replace(".bin","")} ✓` : as==="loading" ? "Voice loading…" : as==="failed" ? "Voice failed" : (d.sys.asr ? "Voice (starts on first use)" : "Voice off");
+ $("c-sec").textContent=d.sys.encrypted?"🔒 Encrypted · CAN read-only":"⚠ Not encrypted · CAN read-only";
+ $("c-sec").className="chip"+(d.sys.encrypted?" ok":""); $("c-sec").title=d.sys.enc_info||"";
  $("c-asr").className="chip"+(as==="ready"?" ok":"")+(as==="failed"?" warn":""); $("c-asr").title=d.sys.asr_error||"";
  $("c-warn").style.display=d.warn?"inline-block":"none";
  const c=d.series.cell,p=d.series.pump;if(c.length>1){const W=300,H=70,sx=i=>i*W/(c.length-1);
@@ -291,7 +314,8 @@ async function live(){
 }
 setInterval(live,1000);live();
 // fault panel
-async function setc(o){ctrl=await (await fetch("/api/control",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)})).json();syncc()}
+async function setc(o){const r=await fetch("/api/control",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)});
+ if(r.status===401){setMode(false);askPin();return} ctrl=await r.json();syncc()}
 function syncc(){["tyre_rl","ambient","pump_health","brake_drag"].forEach(k=>{$("f-"+k).value=ctrl[k];$("v-"+k).textContent=k==="pump_health"?Math.round(ctrl[k]*100)+"%":ctrl[k]});
  $("b-hill").classList.toggle("on",!!ctrl.hill);$("b-rain").classList.toggle("on",!!ctrl.rain);$("b-aggr").classList.toggle("on",!!ctrl.aggressive);
  document.querySelectorAll("[data-sp]").forEach(b=>b.classList.toggle("on",+b.dataset.sp===+ctrl.speedup))}

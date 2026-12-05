@@ -1,8 +1,0 @@
-data/
-models/
-.venv/
-__pycache__/
-*.pyc
-llama.cpp/
-whisper.cpp/
-ext/

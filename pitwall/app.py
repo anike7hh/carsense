@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from .config import ROOT, CAN_INTERFACE, MODEL_PATH
 from .store import db
 from .llm import router
-from . import voice
+from . import voice, security
 from .collectors.collectors import CanCollector, SomeIpCollector, LogCollector, STATE, LIVE_1HZ
 from .sim.live import LiveSim, load_control, save_control, defaults
 
@@ -51,10 +51,61 @@ def index():
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store, max-age=0"})
 
 
+PIN_PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CarSense - Service PIN</title><style>body{font-family:Arial;background:#0B1624;color:#E6EEF7;display:grid;place-items:center;height:100vh;margin:0}
+form{background:#122238;padding:28px;border-radius:14px;text-align:center}input{font-size:24px;width:150px;text-align:center;letter-spacing:6px;
+padding:8px;border-radius:8px;border:1px solid #24405F;background:#0B1624;color:#fff}button{margin-top:12px;font-size:16px;padding:9px 18px;border:0;
+border-radius:8px;background:#F07A2E;color:#fff;font-weight:700}p{color:#F0504A;min-height:18px}</style></head><body>
+<form onsubmit="go(event)"><h3>🔒 Service report – enter service PIN</h3><input id="p" type="password" inputmode="numeric" autofocus><br>
+<button>Unlock</button><p id="m"></p></form><script>async function go(e){e.preventDefault();
+const r=await (await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:document.getElementById('p').value})})).json();
+if(r.ok)location.reload();else document.getElementById('m').textContent=r.error}</script></body></html>"""
+
+
+def _svc(request: Request):
+    return security.is_service(request.cookies.get(security.COOKIE))
+
+
 @app.get("/report")
-def service_report():
+def service_report(request: Request):
+    if not _svc(request):                         # service data needs the service PIN
+        return HTMLResponse(PIN_PAGE, status_code=401, headers={"Cache-Control": "no-store"})
     from .report import build
     return HTMLResponse(build(), headers={"Cache-Control": "no-store, max-age=0"})
+
+
+@app.post("/api/login")
+def login(body: dict):
+    tok, msg = security.login(str(body.get("pin", "")))
+    if not tok:
+        return JSONResponse(dict(ok=False, error=msg), status_code=401)
+    r = JSONResponse(dict(ok=True))
+    r.set_cookie(security.COOKIE, tok, httponly=True, samesite="strict", max_age=security.SESSION_HOURS * 3600)
+    return r
+
+
+@app.post("/api/logout")
+def logout(request: Request):
+    security.logout(request.cookies.get(security.COOKIE))
+    r = JSONResponse(dict(ok=True))
+    r.delete_cookie(security.COOKIE)
+    return r
+
+
+@app.get("/api/session")
+def session(request: Request):
+    return dict(service=_svc(request))
+
+
+@app.post("/api/pin")
+def change_pin(body: dict, request: Request):
+    if not _svc(request):
+        return JSONResponse(dict(ok=False, error="Service PIN required"), status_code=401)
+    try:
+        security.set_pin(str(body.get("pin", "")))
+    except ValueError as ex:
+        return JSONResponse(dict(ok=False, error=str(ex)), status_code=400)
+    return dict(ok=True)
 
 
 @app.post("/api/voice")
@@ -87,7 +138,8 @@ def live():
                          slm=router.slm_available(), model=MODEL_PATH.name,
                          slm_state=router.STATUS["state"], slm_backend=router.STATUS["backend"], slm_error=router.STATUS["error"],
                          asr=voice.available(), asr_state=voice.STATUS["state"], asr_model=voice.STATUS["model"],
-                         asr_error=voice.STATUS["error"]))
+                         asr_error=voice.STATUS["error"], encrypted=db.ENCRYPTION["on"], enc_info=db.ENCRYPTION["reason"],
+                         can_read_only=True))
 
 
 @app.get("/api/control")
@@ -96,7 +148,9 @@ def get_control():
 
 
 @app.post("/api/control")
-def set_control(body: dict):
+def set_control(body: dict, request: Request):
+    if not _svc(request):                         # fault injection = service/demo rig only
+        return JSONResponse(dict(error="Service PIN required"), status_code=401)
     if body.get("reset"):
         return save_control(dict(defaults(), speedup=load_control()["speedup"],
                                  adas_disengage=load_control()["adas_disengage"]))
@@ -111,6 +165,11 @@ def main():
     ap.add_argument("--host", default="127.0.0.1")
     a = ap.parse_args()
     db.connect()
+    if db.ENCRYPTION["on"]:                       # remove the old unencrypted copy, if an earlier version left one
+        for f in (db.DB_PATH, db.DB_PATH.with_name(db.DB_PATH.name + ".wal")):
+            if f.exists():
+                f.unlink()
+                print(f"Removed old unencrypted file {f.name}")
     empty = db.q("SELECT count(*) n FROM warm")["n"][0] == 0
     if a.regen or empty:
         from .sim.scenario import generate
@@ -128,6 +187,10 @@ def main():
     if voice.available():
         import threading
         threading.Thread(target=voice.warm_up, daemon=True, name="asr-warmup").start()
+    print(f"Storage: {'ENCRYPTED - ' if db.ENCRYPTION['on'] else 'not encrypted - '}{db.ENCRYPTION['reason']}")
+    if not security.PIN_FILE.exists():
+        security._pin_record()
+        print(f"Service-mode PIN: {security.DEFAULT_PIN}  (change it in Service mode or: python -m pitwall.security --set-pin NNNN)")
     print(f"CarSense running on http://{a.host}:{a.port}  (model file: {MODEL_PATH.name if MODEL_PATH.exists() else 'none - fast path only'})")
     import uvicorn
     uvicorn.run(app, host=a.host, port=a.port, log_level="warning")

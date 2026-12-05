@@ -8,7 +8,8 @@ RUN git clone --depth 1 https://github.com/ggml-org/whisper.cpp /opt/whisper.cpp
 ENV PATH=/opt/whisper.cpp/build/bin:$PATH
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && pip install --no-cache-dir llama-cpp-python
+RUN pip install --no-cache-dir -r requirements.txt && pip install --no-cache-dir llama-cpp-python && \
+    python -c "import duckdb; duckdb.connect().execute('INSTALL httpfs')"   # crypto for the encrypted database
 COPY . .
 ENV PITWALL_DATA=/app/data
 EXPOSE 8000
