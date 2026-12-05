@@ -59,7 +59,7 @@ class _Server:
         import atexit
         self.url = f"http://127.0.0.1:{ASR_PORT}"
         self.proc = subprocess.Popen([str(exe), "-m", str(model), "--host", "127.0.0.1", "--port", str(ASR_PORT),
-                                      "-t", str(THREADS), "-nt", "-bo", "1", "-nf", "--prompt", PROMPT],
+                                      "-t", str(THREADS), "-nt", "-bo", "1", "-sns", "--prompt", PROMPT],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         atexit.register(self.proc.terminate)
         t0 = time.time()
@@ -97,7 +97,7 @@ class _Cli:
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
             f.write(wav)
         try:
-            out = subprocess.run([str(self.exe), "-m", str(self.model), "-f", f.name, "-t", str(THREADS), "-nt", "-np", "-bo", "1", "-nf",
+            out = subprocess.run([str(self.exe), "-m", str(self.model), "-f", f.name, "-t", str(THREADS), "-nt", "-np", "-bo", "1", "-sns",
                                   "-ac", str(audio_ctx(secs)), "--prompt", PROMPT], capture_output=True, text=True, timeout=60)
             return out.stdout
         finally:
@@ -145,16 +145,62 @@ def _speech_level(wav):
         return 1.0, 0.0
 
 
+# Car-domain vocabulary: words a small speech model mishears (place names, acronyms) -> the word the driver meant
+FIXES = [(r"\bmy ?(sore|sword|source|sorrow|surah|sure)\b|\bmysuru\b", "Mysore"),
+         (r"\b(a does|aid of|eight of|a das|a dass|ada's|adas's|ev's)\b(?= disengage)", "ADAS"),
+         (r"\bthe matter( re)? ?over ?(heating|keeping|eating)\b", "the battery overheating"),
+         (r"\bover ?eating\b", "overheating")]
+
+
+def _dedupe(t):
+    """Whisper sometimes loops ('How was my last trip? How was my last trip? ...') - keep one copy."""
+    m = re.match(r"^(.{6,}?)[\s,.]*(\1[\s,.!?]*)+$", t, re.I)
+    if m:
+        return m.group(1).strip(" ,")
+    return t
+
+
 def clean(text):
     t = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", text or "")       # [BLANK_AUDIO], (engine noise) ...
     t = re.sub(r"\s+", " ", t).strip().strip('"')
+    t = _dedupe(t)
+    for pat, word in FIXES:
+        t = re.sub(pat, word, t, flags=re.I)
     if len(t) > 30 and t.lower().rstrip(".") in PROMPT.lower():                  # model echoed the vocabulary prompt on silence
         return ""
     return t
 
 
+def trim_silence(wav, margin=0.25):
+    """Cut the silence before and after the question (the browser waits 1.3 s of silence before sending).
+    Shorter audio = faster, and trailing silence is what makes Whisper repeat itself."""
+    try:
+        import numpy as np
+        with wave.open(io.BytesIO(wav)) as w:
+            rate = w.getframerate()
+            a = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+        win = int(rate * 0.03)
+        n = len(a) // win
+        if n < 5:
+            return wav
+        e = np.sqrt((a[:n * win].astype(float).reshape(n, win) ** 2).mean(1)) / 32768
+        thr = max(0.01, 0.1 * float(np.percentile(e, 95)))
+        idx = np.where(e > thr)[0]
+        if not len(idx):
+            return wav
+        s0 = max(0, (idx[0] * win) - int(margin * rate))
+        s1 = min(len(a), (idx[-1] + 1) * win + int(margin * rate))
+        b = io.BytesIO()
+        with wave.open(b, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(a[s0:s1].tobytes())
+        return b.getvalue()
+    except Exception:
+        return wav
+
+
 def transcribe(wav: bytes):
     t0 = time.perf_counter()
+    wav = trim_silence(wav)
     level, secs = _speech_level(wav)
     if level < 0.004:
         return dict(text="", ms=0, error="I didn't hear anything - hold the mic button and speak a little louder.")
