@@ -238,7 +238,7 @@ VEHICLE_WORDS = re.compile(
     r"car|vehicle|\bev\b|batter|range|charge|driv|trip|km|speed|tyre|tire|brake|temp|hot|cool|heat|warn|alert|adas|lane|"
     r"autopilot|efficien|econom|consum|energy|mileage|motor|pump|log|dtc|code|fault|error|city|highway|expressway|town|"
     r"road|\bac\b|air ?con|fuel|health|wrong|problem|issue|unusual|anomal|drain|power|engine|ecu|can bus|soc|qnx|"
-    r"service|mechanic|garage|workshop|report|ghat|hill|how far|\bwh\b|wh/km", re.I)
+    r"service|mechanic|garage|workshop|report|diagnos|ghat|hill|how far|\bwh\b|wh/km", re.I)
 
 _llm = None
 
