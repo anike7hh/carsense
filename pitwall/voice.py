@@ -59,7 +59,7 @@ class _Server:
         import atexit
         self.url = f"http://127.0.0.1:{ASR_PORT}"
         self.proc = subprocess.Popen([str(exe), "-m", str(model), "--host", "127.0.0.1", "--port", str(ASR_PORT),
-                                      "-t", str(THREADS), "-nt", "--prompt", PROMPT],
+                                      "-t", str(THREADS), "-nt", "-bo", "1", "-nf", "--prompt", PROMPT],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         atexit.register(self.proc.terminate)
         t0 = time.time()
@@ -75,10 +75,10 @@ class _Server:
                 time.sleep(0.3)
         raise RuntimeError("whisper-server did not start in 60 s")
 
-    def transcribe(self, wav):
+    def transcribe(self, wav, secs):
         b = "----carsense" + str(time.time_ns())
         parts = []
-        for k, v in (("response_format", "json"), ("temperature", "0.0")):
+        for k, v in (("response_format", "json"), ("temperature", "0.0"), ("best_of", "1"), ("audio_ctx", str(audio_ctx(secs)))):
             parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
         parts.append(f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="q.wav"\r\nContent-Type: audio/wav\r\n\r\n'.encode()
                      + wav + b"\r\n")
@@ -93,12 +93,12 @@ class _Cli:
     def __init__(self, exe, model):
         self.exe, self.model = exe, model
 
-    def transcribe(self, wav):
+    def transcribe(self, wav, secs):
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
             f.write(wav)
         try:
-            out = subprocess.run([str(self.exe), "-m", str(self.model), "-f", f.name, "-t", str(THREADS), "-nt", "-np",
-                                  "--prompt", PROMPT], capture_output=True, text=True, timeout=60)
+            out = subprocess.run([str(self.exe), "-m", str(self.model), "-f", f.name, "-t", str(THREADS), "-nt", "-np", "-bo", "1", "-nf",
+                                  "-ac", str(audio_ctx(secs)), "--prompt", PROMPT], capture_output=True, text=True, timeout=60)
             return out.stdout
         finally:
             os.unlink(f.name)
@@ -128,6 +128,12 @@ def load():
     return _srv
 
 
+def audio_ctx(secs):
+    """Whisper always encodes a 30 s window (1500 frames) - most of it silence for a 3 s question.
+    Encoding only what was said (50 frames per second + margin) makes recognition several times faster."""
+    return int(min(1500, max(256, (secs + 1.0) * 50 + 64)))
+
+
 def _speech_level(wav):
     """RMS level of the recording (0..1); lets us ignore silence instead of transcribing noise."""
     try:
@@ -152,7 +158,7 @@ def transcribe(wav: bytes):
     level, secs = _speech_level(wav)
     if level < 0.004:
         return dict(text="", ms=0, error="I didn't hear anything - hold the mic button and speak a little louder.")
-    text = clean(load().transcribe(wav))
+    text = clean(load().transcribe(wav, secs))
     return dict(text=text, ms=round((time.perf_counter() - t0) * 1000), seconds=round(secs, 1),
                 error=None if text else "Sorry, I couldn't make that out - please try again.")
 
