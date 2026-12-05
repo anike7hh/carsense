@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CarSense</title>
+<style>
+:root{--bg:#0B1624;--panel:#122238;--panel2:#16304D;--line:#24405F;--text:#E6EEF7;--mute:#8FA6BF;--blue:#2EA8E6;--orange:#F07A2E;--green:#3CC58A;--red:#F0504A;--yellow:#F6B02E}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 20px;border-bottom:1px solid var(--line);background:#0E1C2F;position:sticky;top:0;z-index:5}
+.logo{font-weight:800;font-size:20px;letter-spacing:.3px}.logo b{color:var(--orange)}
+.chip{font-size:12px;padding:4px 10px;border-radius:20px;background:var(--panel2);color:var(--mute);white-space:nowrap}
+.chip.ok{color:var(--green)}.chip.warn{background:var(--red);color:#fff}
+.grow{flex:1}
+.mode{display:flex;background:var(--panel2);border-radius:20px;padding:3px}
+.mode button{border:0;background:none;color:var(--mute);padding:5px 14px;border-radius:16px;cursor:pointer;font-weight:600}
+.mode button.on{background:var(--orange);color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:16px;padding:16px 20px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border-radius:14px;padding:16px}
+h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--mute)}
+.ask{display:flex;gap:8px}
+.ask input{flex:1;background:#0B1624;border:1px solid var(--line);border-radius:12px;color:var(--text);padding:13px 14px;font-size:15px}
+.ask #mic{background:var(--panel2);border:1px solid var(--line);font-size:20px;padding:0 15px}
+.ask #mic.rec{background:var(--red);border-color:var(--red);animation:pulse 1s infinite}
+.ask #mic.busy{opacity:.6}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(240,80,74,.25)}}
+.ask button{background:var(--orange);border:0;color:#fff;font-weight:700;border-radius:12px;padding:0 20px;cursor:pointer;font-size:15px}
+.sugs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.sugs button{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:16px;padding:6px 11px;font-size:12.5px;cursor:pointer}
+.sugs button:hover{border-color:var(--orange)}
+#feed{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.card{background:#0F2034;border:1px solid var(--line);border-radius:14px;padding:16px;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}to{opacity:1}}
+.q{color:var(--mute);font-size:13px;margin-bottom:6px}
+.hl{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.hl .h{font-size:24px;font-weight:800}.hl .s{color:var(--yellow);font-weight:700;font-size:16px}
+.lat{margin-left:auto;font-size:11.5px;color:var(--mute);background:var(--panel2);border-radius:10px;padding:3px 8px}
+.lat.fast{color:var(--green)}
+.txt{margin:10px 0;line-height:1.55;color:#D2DEEA}
+.action{display:inline-block;background:var(--orange);color:#fff;font-weight:700;border-radius:18px;padding:6px 14px;margin:4px 0 8px;font-size:13px}
+.ev{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.ev span{font-size:11.5px;background:#1D3756;color:#B9CCE0;border-radius:10px;padding:3px 9px}
+.bars{display:flex;height:30px;border-radius:8px;overflow:hidden;margin:10px 0 4px}
+.bars div{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mute)}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.list{margin:8px 0;padding:0;list-style:none}.list li{padding:7px 0;border-bottom:1px solid var(--line);display:flex;gap:12px}.list li b{color:var(--blue);min-width:92px;font-weight:600}
+.tl{position:relative;margin:10px 0 6px 6px;padding-left:18px;border-left:2px solid var(--line)}
+.tl div{margin:0 0 10px;position:relative}.tl div:before{content:"";position:absolute;left:-25px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--blue)}
+.tl div:last-child:before{background:var(--red)}.tl b{color:var(--yellow);margin-right:6px}
+.cmp{display:grid;grid-template-columns:80px 1fr 110px;gap:8px;align-items:center;margin:6px 0}
+.cmp .bar{height:18px;border-radius:5px;background:var(--blue)}.cmp .bar.h{background:var(--orange)}
+.tool{font-family:Consolas,monospace;font-size:11.5px;color:#9BC3E6;background:#0B1624;border-radius:8px;padding:8px;margin-top:8px;white-space:pre-wrap;display:none}
+body.service .tool{display:block}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gauge{background:#0F2034;border-radius:12px;padding:10px 12px}.gauge .l{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.8px}
+.gauge .v{font-size:24px;font-weight:800}.gauge .u{font-size:12px;color:var(--mute);margin-left:3px}
+.gauge.hot .v{color:var(--red)}
+.tyres{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}.tyres span{background:#0B1624;border-radius:8px;padding:5px;text-align:center;font-weight:700}
+.tyres span.low{color:var(--red)}
+svg.spark{width:100%;height:70px;background:#0F2034;border-radius:12px;margin-top:10px}
+.fault{margin-top:14px;display:none}body.service .fault{display:block}
+.row{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:13px}.row label{width:120px;color:var(--mute)}.row input[type=range]{flex:1}.row .val{width:60px;text-align:right;font-weight:700}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.btns button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:7px 10px;cursor:pointer;font-size:12.5px}
+.btns button.on{border-color:var(--orange);color:var(--orange)}
+.btns button.red{background:var(--red);border-color:var(--red);color:#fff}
+.note{font-size:11.5px;color:var(--mute);margin-top:8px}
+#pinbox{position:fixed;inset:0;background:rgba(5,10,18,.75);display:none;place-items:center;z-index:20}
+#pinbox.show{display:grid}#pinbox form{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px 28px;text-align:center;min-width:280px}
+#pinbox input{font-size:26px;width:170px;text-align:center;letter-spacing:8px;padding:8px;border-radius:10px;border:1px solid var(--line);background:#0B1624;color:#fff}
+#pinbox .b{margin-top:12px;display:flex;gap:8px;justify-content:center}#pinbox button{border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer}
+#pinbox .ok{background:var(--orange);color:#fff}#pinbox .no{background:var(--panel2);color:var(--text)}#pinmsg{color:var(--red);min-height:18px;font-size:13px;margin-top:8px}
+.hbtn{background:var(--panel2);color:var(--mute);border:1px solid var(--line);border-radius:18px;padding:5px 12px;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.hbtn.on{color:#fff;background:var(--green);border-color:var(--green)}
+.svc-only{display:none}body.service .svc-only{display:inline-block}
+.rep{display:inline-block;background:var(--blue);color:#fff;font-weight:700;border-radius:10px;padding:10px 16px;margin:10px 0 2px;text-decoration:none}
+.park{display:none;color:var(--green);font-size:12.5px;margin-top:6px}
+#drvbar{display:none;background:#0E2A1E;border:1px solid var(--green);color:var(--green);border-radius:12px;padding:8px 12px;margin-top:10px;font-size:13px}
+body.safe.moving #drvbar{display:block}
+body.safe.moving .viz,body.safe.moving .t2,body.safe.moving .ev,body.safe.moving .tool,body.safe.moving .action,body.safe.moving .sugs{display:none!important}
+body.safe.moving .park{display:block}
+body.safe.moving .hl .h{font-size:30px}body.safe.moving .txt{font-size:19px;line-height:1.45}
+body.safe.moving #feed .card:nth-child(n+3){display:none}
+</style></head>
+<body>
+<header>
+ <div class="logo"><b>Car</b>Sense</div>
+ <span class="chip ok" id="c-off">● Offline · on-device</span>
+ <span class="chip" id="c-can">CAN —</span>
+ <span class="chip" id="c-ram">RAM —</span>
+ <span class="chip" id="c-slm">SLM —</span>
+ <span class="chip" id="c-asr">Voice —</span>
+ <span class="chip" id="c-sec" title="Privacy &amp; safety">🔒 —</span>
+ <span class="chip warn" id="c-warn" style="display:none">⚠ BATTERY OVER-TEMP</span>
+ <div class="grow"></div>
+ <a class="hbtn svc-only" id="b-report" href="/report" target="_blank" title="Printable one-page report for the mechanic">📄 Service report</a>
+ <button class="hbtn" id="b-safe" title="While the car is moving: headline + one sentence, no charts">🚗 Drive-safe</button>
+ <button class="hbtn" id="b-voice" title="Read answers aloud with an offline voice on this device">🔊 Speak</button>
+ <div class="mode"><button id="m-drv" class="on">Driver</button><button id="m-svc">Service</button></div>
+</header>
+<main>
+ <section>
+  <div class="panel">
+   <div class="ask"><input id="q" placeholder="Ask about your car…  e.g. Why has my range reduced over the last two weeks?" autocomplete="off"><button id="mic" title="Tap and speak (offline speech recognition)">🎙</button><button id="go">Ask</button></div>
+   <div class="sugs" id="sugs"></div>
+   <div id="drvbar">🚗 Car moving – short answers only. Charts and details appear when you stop.</div>
+  </div>
+  <div id="feed"></div>
+ </section>
+ <aside>
+  <div class="panel">
+   <h3>Live vehicle <span id="road" style="float:right;text-transform:none;color:var(--blue)"></span></h3>
+   <div class="g">
+    <div class="gauge"><div class="l">Speed</div><span class="v" id="g-speed">0</span><span class="u">km/h</span></div>
+    <div class="gauge"><div class="l">Battery</div><span class="v" id="g-soc">0</span><span class="u">%</span></div>
+    <div class="gauge" id="gc-cell"><div class="l">Max cell temp</div><span class="v" id="g-cell">0</span><span class="u">°C</span></div>
+    <div class="gauge"><div class="l">Coolant pump</div><span class="v" id="g-pump">0</span><span class="u">rpm</span></div>
+   </div>
+   <div class="gauge" style="margin-top:10px"><div class="l">Tyre pressure (psi)</div>
+    <div class="tyres"><span id="t-fl">–</span><span id="t-fr">–</span><span id="t-rl">–</span><span id="t-rr">–</span></div></div>
+   <svg class="spark" id="spark" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+   <div class="note" style="margin-top:4px"><span style="color:var(--red)">━</span> cell temp &nbsp; <span style="color:var(--blue)">━</span> pump rpm · last 2 min</div>
+  </div>
+  <div class="panel fault">
+   <h3>Fault injection (demo rig)</h3>
+   <div class="row"><label>Rear-left tyre</label><input type="range" min="20" max="38" step="0.5" id="f-tyre_rl"><span class="val" id="v-tyre_rl"></span></div>
+   <div class="row"><label>Outside temp</label><input type="range" min="15" max="42" step="1" id="f-ambient"><span class="val" id="v-ambient"></span></div>
+   <div class="row"><label>Coolant pump health</label><input type="range" min="0.2" max="1" step="0.05" id="f-pump_health"><span class="val" id="v-pump_health"></span></div>
+   <div class="row"><label>Brake drag (RL)</label><input type="range" min="0" max="150" step="10" id="f-brake_drag"><span class="val" id="v-brake_drag"></span></div>
+   <div class="btns">
+    <button id="b-hill">⛰ Steep hill</button><button id="b-rain">🌧 Rain</button><button id="b-aggr">🏁 Aggressive driver</button>
+    <button id="b-adas">ADAS disengage</button>
+    <button data-sp="1">×1</button><button data-sp="5">×5</button><button data-sp="20">×20 time</button>
+    <button id="b-overheat" class="red">Overheat scenario</button><button id="b-reset">Reset</button><button id="b-pin">🔑 Change PIN</button>
+   </div>
+   <div class="note">Aggressive driver applies from the next trip - use ×5 speed for it (one trip ≈ 4 min). Every change here becomes real CAN / SOME/IP traffic from the simulator (or comes from the ESP32 knobs).</div>
+  </div>
+ </aside>
+</main>
+<div id="pinbox"><form id="pinform"><h3 id="pintitle" style="text-transform:none;font-size:15px;color:var(--text)">🔒 Service mode – enter PIN</h3>
+ <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"><div id="pinmsg"></div>
+ <div class="b"><button type="button" class="no" id="pincancel">Cancel</button><button class="ok">Unlock</button></div></form></div>
+<script>
+const SUGS=["How was my last trip?","Can I reach Mysore?","What will I need to fix soon?","What if I drive at 80 instead of 95 on the highway?","Why has my driving range reduced over the last two weeks?","When did fuel efficiency show the largest drop?",
+"Show all ADAS disengagement events from yesterday.","What happened before the battery overheating warning?",
+"Compare energy consumption between city and highway driving.","Is anything wrong with my car?","How far can I go?","Make a service report for my mechanic"];
+const COLORS={"AC / heater":"#F07A2E","Aerodynamic drag (speed)":"#2EA8E6","Rolling resistance (tyres)":"#8BD3F7","Unexplained":"#F0504A","Hills / grade":"#7E6BD9","Acceleration & braking":"#F6B02E","Accessories":"#5C7A99"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+SUGS.forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>{$("q").value=s;ask()};$("sugs").appendChild(b)});
+$("go").onclick=ask;$("q").addEventListener("keydown",e=>{if(e.key==="Enter")ask()});
+// ---- Driver mode is open; Service mode needs the service PIN (checked on the server, session cookie)
+function setMode(svc){document.body.classList.toggle("service",svc);$("m-svc").classList.toggle("on",svc);$("m-drv").classList.toggle("on",!svc)}
+let PINMODE="login";
+function askPin(mode){PINMODE=mode||"login";$("pintitle").textContent=PINMODE==="change"?"🔑 Choose a new service PIN (4–8 digits)":"🔒 Service mode – enter PIN";
+ $("pin").value="";$("pinmsg").textContent="";$("pinbox").classList.add("show");setTimeout(()=>$("pin").focus(),50)}
+$("pincancel").onclick=()=>$("pinbox").classList.remove("show");
+$("pinform").onsubmit=async e=>{e.preventDefault();
+ const r=await fetch(PINMODE==="change"?"/api/pin":"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:$("pin").value})});
+ const j=await r.json(); if(!j.ok){$("pinmsg").textContent=j.error||"Wrong PIN";$("pin").value="";return}
+ $("pinbox").classList.remove("show"); if(PINMODE==="change"){note("Service PIN changed","Use the new PIN next time you open Service mode.");askPin("login")} else setMode(true)};
+$("m-svc").onclick=async()=>{const s=await (await fetch("/api/session")).json(); s.service?setMode(true):askPin()};
+$("m-drv").onclick=async()=>{await fetch("/api/logout",{method:"POST"});setMode(false)};     // leaving Service mode locks it
+$("b-pin").onclick=()=>askPin("change");
+fetch("/api/session").then(r=>r.json()).then(s=>setMode(!!s.service));
+
+async function ask(spoken){
+ const q=(typeof spoken==="string"?spoken:$("q").value).trim(); if(!q)return;
+ $("q").value="";
+ const t0=performance.now();
+ const wait=document.createElement("div");wait.className="card";
+ wait.innerHTML=`<div class="q">🎙 ${esc(q)}</div><div class="hl"><span class="h" style="color:var(--mute)">Thinking…</span></div>`;
+ $("feed").prepend(wait);
+ try{
+  const ctl=new AbortController(); const timer=setTimeout(()=>ctl.abort(),60000);
+  const resp=await fetch("/api/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({q}),signal:ctl.signal});
+  clearTimeout(timer);
+  if(!resp.ok) throw new Error("server error "+resp.status);
+  const r=await resp.json(); wait.remove(); render(q,r,Math.round(performance.now()-t0));
+ }catch(e){
+  wait.querySelector(".h").textContent="CarSense didn't respond";
+  wait.insertAdjacentHTML("beforeend",`<div class="txt">${esc(String(e.message||e))}. Check the black CarSense window for an error message (and send a screenshot).</div>`);
+ }
+}
+function spark(vals,hl,unit,fc,thr){
+ if(!vals.length)return"";
+ const nHist=vals.length; if(fc&&fc.length){vals=vals.concat(fc.slice(1));}
+ const w=640,h=170,L=52,R=16,T=30,B=26;
+ const ys=vals.map(v=>v.v).concat(thr?[thr.v]:[]), mx=Math.max(...ys), mn=Math.min(...ys), pad=(mx-mn||1)*0.12, top=mx+pad, bot=mn-pad;
+ const sx=i=>L+i*(w-L-R)/Math.max(vals.length-1,1), sy=v=>T+(top-v)/(top-bot)*(h-T-B);
+ const p=vals.slice(0,nHist).map((v,i)=>(i?"L":"M")+sx(i).toFixed(1)+" "+sy(v.v).toFixed(1)).join(" ");
+ const pf=nHist<vals.length?vals.slice(nHist-1).map((v,j)=>(j?"L":"M")+sx(nHist-1+j).toFixed(1)+" "+sy(v.v).toFixed(1)).join(" "):"";
+ const thrSvg=thr?`<line x1="${L}" x2="${w-R}" y1="${sy(thr.v)}" y2="${sy(thr.v)}" stroke="#F0504A" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${L+6}" y="${sy(thr.v)-6}" text-anchor="start" fill="#F0504A" font-size="11">${esc(thr.label)} (${thr.v})</text>`:"";
+ const marksIn=Array.isArray(hl)?hl:(hl?[{day:hl,label:""}]:[]);
+ let mark="";
+ marksIn.forEach((m,k)=>{const i=vals.findIndex(v=>v.day===m.day); if(i<0)return;
+  const x=sx(i),y=sy(vals[i].v),right=x<w-190,col=k===0?"#F07A2E":"#8BD3F7",below=y<T+18&&k>0;
+  const lab=`${m.label?m.label+" · ":""}${vals[i].day}: ${vals[i].v}`;
+  mark+=`<circle cx="${x}" cy="${y}" r="${k===0?6:5}" fill="${col}"/><text x="${right?x+10:x-10}" y="${y+(below?16:4)}" text-anchor="${right?"start":"end"}" fill="${k===0?"#F6B02E":"#8BD3F7"}" font-size="12.5" font-weight="700" stroke="#0B1624" stroke-width="4" paint-order="stroke">${esc(lab)}</text>`;});
+ const grid=[top-pad,bot+pad].map(v=>`<line x1="${L}" x2="${w-R}" y1="${sy(v)}" y2="${sy(v)}" stroke="#24405F" stroke-dasharray="3 4"/><text x="${L-6}" y="${sy(v)+4}" text-anchor="end" fill="#8FA6BF" font-size="11">${v.toFixed(1)}</text>`).join("");
+ return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;background:#0B1624;border-radius:10px;margin:8px 0">
+ <text x="${L}" y="18" fill="#8FA6BF" font-size="12">${esc(unit)}</text>${grid}
+ ${thrSvg}<path d="${p}" stroke="#2EA8E6" stroke-width="2.5" fill="none" stroke-linejoin="round"/>${pf?`<path d="${pf}" stroke="#F6B02E" stroke-width="2.5" fill="none" stroke-dasharray="6 5"/>`:""}${mark}
+ <text x="${L}" y="${h-8}" fill="#8FA6BF" font-size="11">${vals[0].day}</text><text x="${w-R}" y="${h-8}" text-anchor="end" fill="#8FA6BF" font-size="11">${vals[vals.length-1].day}</text></svg>`;
+}
+function viz(r){
+ const d=r.data||{};
+ if(r.kind==="bars"&&d.bars){
+  return `<div class="bars">${d.bars.map(b=>`<div style="width:${b.share}%;background:${COLORS[b.label]||"#5C7A99"}">${b.share>=12?b.share+"%":""}</div>`).join("")}</div>
+  <div class="legend">${d.bars.map(b=>`<span><i style="background:${COLORS[b.label]||"#5C7A99"}"></i>${b.label} +${b.wh_km} Wh/km</span>`).join("")}</div>`;}
+ if(r.kind==="list"&&d.items) return (d.series?spark(d.series,d.highlight,d.unit):"")+`<ul class="list">${d.items.map(i=>`<li><b>${esc(i.time)}</b><span>${esc(i.desc)}</span></li>`).join("")}</ul>`;
+ if(r.kind==="timeline"&&d.timeline) return `<div class="tl">${d.timeline.map(p=>`<div><b>${esc(p.t)}</b>${esc(p.desc)}</div>`).join("")}</div>`;
+ if(r.kind==="series"&&d.series) return spark(d.series,d.highlight,d.unit);
+ if(r.kind==="forecast"&&(d.items||d.series)){const col={urgent:"var(--red)",soon:"var(--yellow)",ok:"var(--green)"};
+  return (d.series?spark(d.series,d.highlight,d.unit,d.forecast,d.threshold):"")+(!d.items?"":`<ul class="list">${d.items.map(i=>`<li><b style="color:${col[i.status]};min-width:70px;text-transform:uppercase;font-size:12px">● ${i.status}</b><span><b style="color:var(--text);min-width:0">${esc(i.title)}</b><br><span style="color:#B9CCE0">${esc(i.desc)}</span></span></li>`).join("")}</ul>`);}
+ if(r.kind==="whatif"&&d.rows){const mx=d.max||Math.max(1,...d.rows.map(x=>x.value));
+  return `<div style="margin:10px 0">`+(d.title?`<div style="color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.8px">${esc(d.title)}</div>`:"")+d.rows.map((x,i)=>`<div style="display:grid;grid-template-columns:minmax(150px,34%) 1fr 170px;gap:10px;align-items:center;margin:7px 0">
+   <span style="color:${(x.hl!==undefined?x.hl:i)?"var(--text)":"var(--mute)"};font-size:13px">${esc(x.group)}</span>
+   <div style="height:22px;border-radius:6px;width:${(x.value/mx*100).toFixed(1)}%;background:${(x.hl!==undefined?x.hl:i)?"var(--orange)":"#3A5675"}"></div>
+   <span><b style="font-size:16px">${x.value} ${x.unit}</b><br><span style="color:var(--mute);font-size:11.5px">${esc(x.sub)}</span></span></div>`).join("")+`</div>`;}
+ if(r.kind==="report"&&d.url) return `<a class="rep" href="${esc(d.url)}" target="_blank">📄 Open service report (print / save as PDF)</a>`;
+ if(r.kind==="compare"&&d.rows){const mx=Math.max(...d.rows.map(x=>x.wh_km));
+  return d.rows.map(x=>`<div class="cmp"><span style="text-transform:capitalize">${x.group}</span><div class="bar ${x.group==="highway"?"h":""}" style="width:${x.wh_km/mx*100}%"></div><b>${x.wh_km} Wh/km</b></div>`).join("");}
+ return "";
+}
+function render(q,r,rt){
+ const m=r.meta||{}; const fast=m.route==="fast";
+ const c=document.createElement("div");c.className="card";
+ c.innerHTML=`<div class="q">🎙 ${esc(q)}</div>
+ <div class="hl"><span class="h">${esc(r.headline)}</span>${r.sub?`<span class="s">${esc(r.sub)}</span>`:""}
+ <span class="lat ${fast?"fast":""}">${m.route==="slm"?"on-device SLM":fast?"fast path":"—"} · ${rt} ms</span></div>
+ <div class="viz">${viz(r)}</div><div class="txt">${firstSent(r.text).map((x,i)=>`<span class="t${i+1}">${esc(x)}</span>`).join("")}</div><div class="park">🅿 Full answer and charts when parked.</div>${r.action?`<div class="action">${esc(r.action)}</div>`:""}
+ <div class="ev">${(r.evidence||[]).map(e=>`<span>${esc(e)}</span>`).join("")}</div>
+ <div class="tool">tool: ${esc(m.tool)}  route: ${esc(m.route)}  server: ${m.ms_total} ms\nargs: ${esc(JSON.stringify(m.args))}${m.slm_raw?"\nslm: "+esc(m.slm_raw):""}</div>`;
+ $("feed").prepend(c);
+ speak(r);
+}
+// ---- driving-safe mode + offline voice (both opt-in, remembered on this screen)
+function firstSent(t){t=String(t||"");const m=t.match(/^(.+?[.!?])(\s+)([\s\S]*)$/);return m?[m[1],m[2]+m[3]]:[t,""]}
+const pref=k=>{try{return localStorage.getItem("cs_"+k)==="1"}catch(e){return false}};
+const setPref=(k,v)=>{try{localStorage.setItem("cs_"+k,v?"1":"0")}catch(e){}};
+let SAFE=pref("safe"),VOICE=pref("voice"),moving=false;
+function syncModes(){document.body.classList.toggle("safe",SAFE);$("b-safe").classList.toggle("on",SAFE);$("b-voice").classList.toggle("on",VOICE)}
+$("b-safe").onclick=()=>{SAFE=!SAFE;setPref("safe",SAFE);syncModes()};
+$("b-voice").onclick=()=>{VOICE=!VOICE;setPref("voice",VOICE);syncModes();if(!VOICE&&window.speechSynthesis)speechSynthesis.cancel()};
+syncModes();
+function localVoice(){if(!window.speechSynthesis)return null;const v=speechSynthesis.getVoices().filter(x=>x.localService);
+ return v.find(x=>/en[-_]IN/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null}
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{};
+function speak(r){
+ if(!VOICE||!window.speechSynthesis)return;
+ const v=localVoice(); if(!v)return;               // only on-device voices: nothing leaves the car
+ const say=(r.headline||"")+". "+firstSent(r.text)[0];
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(say.replace(/·/g,",").replace(/Wh\/km/g,"watt-hours per kilometre").replace(/°C/g," degrees"));
+ u.voice=v;u.rate=1.02;speechSynthesis.speak(u)}
+// ---- push-to-talk: record 16 kHz mono WAV in the browser, recognise it ON THIS DEVICE (/api/voice -> whisper.cpp)
+let REC=null;
+$("mic").onclick=()=>REC?REC.stop():startRec();
+async function startRec(){
+ let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}})}
+ catch(e){note("Microphone not available","Allow microphone access for this page (it only works on http://127.0.0.1 or localhost).");return}
+ const ac=new (window.AudioContext||window.webkitAudioContext)(),src=ac.createMediaStreamSource(stream),proc=ac.createScriptProcessor(4096,1,1);
+ const chunks=[];let heard=false,quietSince=0;const t0=performance.now();
+ if(window.speechSynthesis)speechSynthesis.cancel();
+ proc.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);chunks.push(new Float32Array(x));
+  let s=0;for(let i=0;i<x.length;i++)s+=x[i]*x[i];const rms=Math.sqrt(s/x.length),now=performance.now();
+  if(rms>0.02){heard=true;quietSince=0}else if(heard&&!quietSince)quietSince=now;
+  if((heard&&quietSince&&now-quietSince>1300)||now-t0>9000)REC&&REC.stop();};      // stop after 1.3 s of silence, max 9 s
+ src.connect(proc);proc.connect(ac.destination);
+ $("mic").classList.add("rec");$("q").placeholder="Listening… speak now";
+ REC={stop:async()=>{REC=null;proc.disconnect();src.disconnect();stream.getTracks().forEach(t=>t.stop());
+  $("mic").classList.remove("rec");$("mic").classList.add("busy");$("q").placeholder="Recognising…";
+  const wav=toWav(chunks,ac.sampleRate);ac.close();
+  try{const r=await (await fetch("/api/voice",{method:"POST",headers:{"Content-Type":"audio/wav"},body:wav})).json();
+   if(r.text)ask(r.text); else note("Didn't catch that",r.error||"");}
+  catch(e){note("Voice error",String(e))}
+  $("mic").classList.remove("busy");$("q").placeholder="Ask about your car…  e.g. Why has my range reduced over the last two weeks?";}};
+}
+function toWav(chunks,rate){                       // downsample to 16 kHz, 16-bit PCM
+ const n=chunks.reduce((a,c)=>a+c.length,0),all=new Float32Array(n);let o=0;chunks.forEach(c=>{all.set(c,o);o+=c.length});
+ const ratio=rate/16000,m=Math.floor(n/ratio),pcm=new Int16Array(m);
+ for(let i=0;i<m;i++){const a=Math.floor(i*ratio),b=Math.min(n,Math.floor((i+1)*ratio));let s=0;for(let j=a;j<b;j++)s+=all[j];
+  const v=Math.max(-1,Math.min(1,s/Math.max(1,b-a)));pcm[i]=v<0?v*32768:v*32767}
+ const buf=new ArrayBuffer(44+m*2),d=new DataView(buf),w=(p,s)=>[...s].forEach((c,i)=>d.setUint8(p+i,c.charCodeAt(0)));
+ w(0,"RIFF");d.setUint32(4,36+m*2,true);w(8,"WAVE");w(12,"fmt ");d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);
+ d.setUint32(24,16000,true);d.setUint32(28,32000,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,"data");d.setUint32(40,m*2,true);
+ new Int16Array(buf,44).set(pcm);return new Blob([buf],{type:"audio/wav"})}
+function note(h,t){const c=document.createElement("div");c.className="card";c.innerHTML=`<div class="hl"><span class="h" style="font-size:18px">🎙 ${esc(h)}</span></div><div class="txt">${esc(t)}</div>`;$("feed").prepend(c)}
+// live gauges
+let ctrl={};
+async function live(){
+ try{
+ const d=await (await fetch("/api/live")).json(),s=d.state;
+ $("g-speed").textContent=Math.round(s.speed);$("g-soc").textContent=Math.round(s.soc);$("g-cell").textContent=s.cell_temp_max.toFixed(1);$("g-pump").textContent=Math.round(s.pump_rpm);
+ $("gc-cell").classList.toggle("hot",s.cell_temp_max>=50);
+ if(s.speed>3)moving=true;else if(s.speed<1)moving=false;           // hysteresis: stop-and-go doesn't flicker
+ document.body.classList.toggle("moving",moving);
+ [["fl","tpms_fl"],["fr","tpms_fr"],["rl","tpms_rl"],["rr","tpms_rr"]].forEach(([k,f])=>{$("t-"+k).textContent=k.toUpperCase()+" "+s[f].toFixed(1);$("t-"+k).classList.toggle("low",s[f]<33)});
+ $("road").textContent=(d.road||"")+(d.trip?" · trip "+d.trip:"");
+ $("c-can").textContent=`CAN ${d.sys.can} · ${d.frames.toLocaleString()} frames`;
+ $("c-ram").textContent=`RAM ${d.sys.rss_mb??"?"} MB`;
+ const st=d.sys.slm_state, nm=d.sys.model.replace("-instruct-q4_k_m.gguf","");
+ $("c-slm").textContent= st==="ready" ? `SLM ${nm} ✓` : st==="loading" ? `SLM ${nm} loading…` : st==="failed" ? "SLM failed – fast path only" : (d.sys.slm ? `SLM ${nm} (starts on first use)` : "SLM off (fast path)");
+ $("c-slm").className="chip"+(st==="ready"?" ok":"")+(st==="failed"?" warn":""); $("c-slm").title=d.sys.slm_error||d.sys.slm_backend||"";
+ const as=d.sys.asr_state;
+ $("c-asr").textContent= as==="ready" ? `Voice ${(d.sys.asr_model||"").replace("ggml-","").replace(".bin","")} ✓` : as==="loading" ? "Voice loading…" : as==="failed" ? "Voice failed" : (d.sys.asr ? "Voice (starts on first use)" : "Voice off");
+ $("c-sec").textContent=d.sys.encrypted?"🔒 Encrypted · CAN read-only":"⚠ Not encrypted · CAN read-only";
+ $("c-sec").className="chip"+(d.sys.encrypted?" ok":""); $("c-sec").title=d.sys.enc_info||"";
+ $("c-asr").className="chip"+(as==="ready"?" ok":"")+(as==="failed"?" warn":""); $("c-asr").title=d.sys.asr_error||"";
+ $("c-warn").style.display=d.warn?"inline-block":"none";
+ const c=d.series.cell,p=d.series.pump;if(c.length>1){const W=300,H=70,sx=i=>i*W/(c.length-1);
+  const cy=v=>H-4-(v-20)/(70-20)*(H-8),py=v=>H-4-v/3200*(H-8);
+  $("spark").innerHTML=`<line x1="0" x2="300" y1="${cy(55)}" y2="${cy(55)}" stroke="#F0504A" stroke-dasharray="4 3" stroke-width="1"/>
+  <path d="${c.map((v,i)=>(i?"L":"M")+sx(i)+" "+cy(v)).join(" ")}" stroke="#F0504A" fill="none" stroke-width="2"/>
+  <path d="${p.map((v,i)=>(i?"L":"M")+sx(i)+" "+py(v)).join(" ")}" stroke="#2EA8E6" fill="none" stroke-width="1.5"/>`;}
+ }catch(e){}
+}
+setInterval(live,1000);live();
+// fault panel
+async function setc(o){const r=await fetch("/api/control",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)});
+ if(r.status===401){setMode(false);askPin();return} ctrl=await r.json();syncc()}
+function syncc(){["tyre_rl","ambient","pump_health","brake_drag"].forEach(k=>{$("f-"+k).value=ctrl[k];$("v-"+k).textContent=k==="pump_health"?Math.round(ctrl[k]*100)+"%":ctrl[k]});
+ $("b-hill").classList.toggle("on",!!ctrl.hill);$("b-rain").classList.toggle("on",!!ctrl.rain);$("b-aggr").classList.toggle("on",!!ctrl.aggressive);
+ document.querySelectorAll("[data-sp]").forEach(b=>b.classList.toggle("on",+b.dataset.sp===+ctrl.speedup))}
+["tyre_rl","ambient","pump_health","brake_drag"].forEach(k=>$("f-"+k).addEventListener("change",e=>setc({[k]:parseFloat(e.target.value)})));
+$("b-hill").onclick=()=>setc({hill:!ctrl.hill});$("b-rain").onclick=()=>setc({rain:!ctrl.rain});$("b-aggr").onclick=()=>setc({aggressive:!ctrl.aggressive});
+$("b-adas").onclick=()=>setc({adas_disengage:(ctrl.adas_disengage||0)+1});
+document.querySelectorAll("[data-sp]").forEach(b=>b.onclick=()=>setc({speedup:+b.dataset.sp}));
+$("b-overheat").onclick=()=>setc({hill:true,pump_health:0.3,ambient:38,speedup:20});
+$("b-reset").onclick=()=>setc({reset:true});
+fetch("/api/control").then(r=>r.json()).then(c=>{ctrl=c;syncc()});
+</script>
+</body></html>

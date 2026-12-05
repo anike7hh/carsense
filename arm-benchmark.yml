@@ -1,0 +1,66 @@
+# Free ARM64 benchmark on GitHub's hosted ARM runners.
+# CarSense runs inside a container limited to 2 CPU cores and 2 GB RAM - the case-study constraint.
+# Compares two on-device models: Qwen2.5-0.5B and Qwen2.5-1.5B (both 4-bit).
+name: ARM64 benchmark (2 cores, 2 GB)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  bench:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hardware info
+        run: lscpu | grep -E "Architecture|Model name|^CPU\(s\)" ; free -h
+      - name: Download models (Qwen2.5 0.5B and 1.5B, Q4_K_M GGUF)
+        run: |
+          mkdir -p models
+          for M in 0.5b 1.5b; do
+            curl -L --fail -o models/qwen2.5-$M-instruct-q4_k_m.gguf \
+              https://huggingface.co/Qwen/Qwen2.5-${M^^}-Instruct-GGUF/resolve/main/qwen2.5-$M-instruct-q4_k_m.gguf
+          done
+          for A in tiny.en base.en; do
+            curl -L --fail -o models/ggml-$A.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$A.bin
+          done
+          ls -lh models
+      - name: Build ARM64 image
+        run: docker build -t pitwall -f deploy/Dockerfile .
+      - name: Run evaluation inside 2 CPU / 2 GB limits (both models)
+        run: |
+          set -o pipefail
+          for M in 0.5b 1.5b; do
+            mkdir -p out/$M
+            echo "################ MODEL qwen2.5-$M ################" | tee out/$M/benchmark.txt
+            docker run --rm --cpus=2 --memory=2g --memory-swap=2g \
+              -e PITWALL_MODEL=/app/models/qwen2.5-$M-instruct-q4_k_m.gguf \
+              -v "$PWD/models:/app/models" -v "$PWD/out/$M:/app/data" pitwall sh -c "\
+                python -m pitwall.sim.scenario > /dev/null && \
+                echo '==== FAST PATH + SLM FALLBACK ====' && python tests/run_eval.py && \
+                echo '==== EVERY QUESTION THROUGH THE SLM ====' && python tests/run_eval.py --force-slm" | tee -a out/$M/benchmark.txt
+          done
+      - name: Security self-test (PIN, encrypted storage, read-only CAN, no cloud)
+        run: |
+          set -o pipefail
+          mkdir -p out/security
+          docker run --rm --cpus=2 --memory=2g -e CARSENSE_ENCRYPT=1 -v "$PWD/out/security:/app/data" pitwall sh -c "\
+            python -m pitwall.sim.scenario > /dev/null && python tests/test_security.py" | tee out/security/benchmark.txt
+      - name: Voice benchmark (speech -> text -> answer), 2 CPU / 2 GB, with the 1.5B model loaded
+        run: |
+          set -o pipefail
+          for A in tiny.en base.en; do
+            mkdir -p out/voice-$A
+            echo "################ SPEECH MODEL $A ################" | tee out/voice-$A/benchmark.txt
+            docker run --rm --cpus=2 --memory=2g --memory-swap=2g \
+              -e PITWALL_MODEL=/app/models/qwen2.5-1.5b-instruct-q4_k_m.gguf -e CARSENSE_ASR_MODEL=/app/models/ggml-$A.bin \
+              -v "$PWD/models:/app/models" -v "$PWD/out/voice-$A:/app/data" pitwall sh -c "\
+                python -m pitwall.sim.scenario > /dev/null && python tests/bench_voice.py" | tee -a out/voice-$A/benchmark.txt
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arm64-benchmark
+          path: |
+            out/*/benchmark.txt
+            out/*/*.csv
+            out/*/*.json

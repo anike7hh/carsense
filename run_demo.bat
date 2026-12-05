@@ -11,11 +11,18 @@ if not defined PY goto nopython
 %PY% -c "import sys; assert sys.version_info >= (3,10)" 2>nul || goto nopython
 
 REM ---- 2. first run: create the environment and install packages
-if exist ".venv\Scripts\python.exe" goto run
+if exist ".venv\Scripts\python.exe" goto update
 echo First run: installing packages. This takes 2-3 minutes and needs internet once.
 %PY% -m venv .venv || goto fail
 ".venv\Scripts\python.exe" -m pip install --upgrade pip || goto fail
-".venv\Scripts\python.exe" -m pip install -r requirements.txt || goto fail
+
+:update
+REM ---- 2b. one-time update for this version (newer packages + database encryption); needs internet once
+if exist ".venv\carsense_v3.ok" goto run
+echo Updating CarSense packages (one time, needs internet)...
+".venv\Scripts\python.exe" -m pip install -U -r requirements.txt || goto fail
+".venv\Scripts\python.exe" -m pitwall.security --setup
+echo ok> ".venv\carsense_v3.ok"
 
 :run
 REM ---- 3. open the browser after 15 s and start CarSense

@@ -1,6 +1,6 @@
 python-can>=4.4
 cantools>=39
-duckdb>=1.1
+duckdb>=1.4
 pandas>=2.1
 numpy>=1.26
 fastapi>=0.110

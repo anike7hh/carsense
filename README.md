@@ -82,6 +82,18 @@ model answers in ~0.6 s (p95 ~1.0 s), peak RAM 1.3 GB. With Qwen2.5-0.5B: 60 %. 
      If you get *Windows Error 0xc000001d* ("illegal instruction"), that build doesn't suit your CPU – use Option A.
 3. Restart `python -m pitwall.app` – after ~20-30 s the header chip shows **SLM qwen2.5-1.5b ✓**.
 
+### Privacy & safety
+* **Service-mode PIN** – Driver mode is open; Service mode (fault panel, service report) needs a PIN (default **2468**,
+  change it with 🔑 in Service mode). Stored as a salted PBKDF2 hash, 5 wrong tries → 60 s lock-out, leaving Service mode locks it.
+* **Encrypted history** – the database is AES-encrypted on disk (DuckDB encryption). `run_demo.bat` installs the
+  crypto extension once (`python -m pitwall.security --setup`); the header chip shows **🔒 Encrypted**.
+  Key: `data/keys/db.key` (owner-only) or env `CARSENSE_DB_KEY`; in a production car it would be sealed in the TPM.
+* **Read-only CAN** – the collector's bus object has no send path, and on real hardware the CAN controller runs
+  LISTEN-ONLY (`deploy/pi/use-can-hat.sh`), so it cannot even ACK a frame.
+* **No cloud / isolation (Pi)** – `pitwall.service` runs with no privileges, a read-only system and a kernel firewall
+  that allows only this device and the local network (`deploy/pi/check.sh` prints the systemd exposure score).
+* Proof: `python tests/test_security.py` (16 checks; also runs in the GitHub ARM workflow).
+
 ### Offline voice input (push-to-talk 🎙)
 Speech is recognised **on the device** by whisper.cpp – the audio never leaves the car.
 1. From https://github.com/ggml-org/whisper.cpp/releases (latest → Assets) download the Windows file ending in

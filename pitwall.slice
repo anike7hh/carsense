@@ -1,0 +1,10 @@
+# The case-study budget, enforced by the Linux kernel (cgroups v2):
+# CarSense may use only 2 of the Pi's 4 cores and at most @MEM@ of RAM.
+[Unit]
+Description=CarSense resource budget (2 ARM cores, @MEM@ RAM)
+
+[Slice]
+AllowedCPUs=2-3
+CPUQuota=200%
+MemoryMax=@MEM@
+MemorySwapMax=0
