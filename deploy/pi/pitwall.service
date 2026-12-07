@@ -14,7 +14,7 @@ Slice=pitwall.slice
 # ---- isolation: CarSense can read the car and serve its UI, nothing else
 # no internet: kernel firewall allows only this device and the local network (phone/laptop viewing the UI)
 IPAddressDeny=any
-IPAddressAllow=localhost 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+IPAddressAllow=localhost 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fe80::/10
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_CAN AF_NETLINK
 # no privileges: cannot reconfigure the CAN interface, load modules or change the system
 NoNewPrivileges=yes

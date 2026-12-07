@@ -45,6 +45,12 @@ ESP32 knob node: plug it into the Pi's USB and run `.venv/bin/python -m pitwall.
 (add your user to the `dialout` group once: `sudo usermod -aG dialout $USER`).
 Real CAN bus later: enable the HAT overlay, then `./deploy/pi/use-can-hat.sh` switches CarSense to `can0` in **listen-only** mode.
 
+### Pi + laptop, fully offline (laptop = the car's screen, mic and speaker)
+1. Once, with internet: flash **Raspberry Pi OS Lite (64-bit)** (hostname `carsense`, your user, Wi-Fi, SSH on), then on the Pi:
+   `git clone https://github.com/anike7hh/carsense && cd carsense && sudo PITWALL_MODEL_SIZE=1.5b ./deploy/pi/install.sh`
+2. Every time after that: Ethernet cable laptop ↔ Pi, power the Pi, wait ~1 min, double-click **`connect_pi.bat`**
+   (sets the Pi's clock from the laptop, restarts CarSense, opens a secure tunnel so the 🎙 mic works, opens the browser).
+
 ## 1. Quick start on a laptop (development, ₹0)
 
 Needs **Python 3.11** (3.10–3.12 fine). Windows, Linux or macOS.
