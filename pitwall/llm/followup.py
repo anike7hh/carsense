@@ -55,7 +55,7 @@ def resolve(sid, q, now, parse_period, two_windows, signal_of, agg_of, want_grap
             return "before_event", dict(type="BMS_OVERTEMP"), "why that temperature"
         if tool == "forecast":
             return "anomalies", {}, "why it needs fixing"
-        if tool in ("trend", "query", "status", "daily_summary", "compare", "what_if", "trip_report", "can_i_make_it"):
+        if tool in ("trend", "range_trend", "query", "status", "daily_summary", "compare", "what_if", "trip_report", "can_i_make_it"):
             a0, a1, b0, b1 = two_windows(prev + " " + t, now)
             return "ledger_explain", dict(a_start=a0, a_end=a1, b_start=b0, b_end=b1), "why energy use changed"
         if tool in ("before_event", "events", "anomalies", "ledger_explain"):

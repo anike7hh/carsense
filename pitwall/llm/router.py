@@ -142,6 +142,11 @@ def fast_route(q, now):
     if re.search(r"adas|disengag|lane (assist|keep)|autopilot|self.?driv", t):
         s, e = parse_period(t, now, 7)
         return "events", dict(type="ADAS_DISENGAGE", start=s, end=e, plot=bool(re.search(ASK + "|" + ACROSS, t)))
+    if re.search(r"\b(range|mileage|km per charge)\b", t) and not re.search(r"\bwhy\b|how come|caus|reason|explain|reduc|drop|decreas|worse|fell|fall|shrink|less|lower", t) and \
+            (want_graph(t) or re.search(r"(range|mileage)\b.*\b(over|history|past|last|previous|each|every|per)\b", t)) and \
+            not re.search(r"(left|now|remaining|right now|current)", t):
+        s, e = parse_period(t, now, 28)
+        return "range_trend", dict(start=s, end=e)
     if re.search(r"(range|mileage|km per charge).*(reduc|drop|less|lower|decreas|down|worse|fall|fell)|why.*(range|mileage)", t):
         a0, a1, b0, b1 = two_windows(t, now)
         return "ledger_explain", dict(a_start=a0, a_end=a1, b_start=b0, b_end=b1)
@@ -172,13 +177,14 @@ def fast_route(q, now):
 # deterministic code. Output is a tiny grammar-locked line like "events ADAS_DISENGAGE"
 # (3-6 tokens) - fast on 2 ARM cores and impossible to get syntactically wrong.
 GRAMMAR = r"""
-root   ::= "service_report" | "trip_report" | "trip_check" | "maintenance_forecast" | "what_if" | "range_why" | "worst_day" | "city_vs_highway" | "adas_events" | "overheat_events" | "fault_codes" | "before_warning" | "health_check" | "battery_now" | "search_logs" | "value " signal " " agg
+root   ::= "service_report" | "trip_report" | "trip_check" | "maintenance_forecast" | "what_if" | "range_why" | "range_trend" | "worst_day" | "city_vs_highway" | "adas_events" | "overheat_events" | "fault_codes" | "before_warning" | "health_check" | "battery_now" | "search_logs" | "value " signal " " agg
 signal ::= "speed" | "cell_temp_max" | "pump_rpm" | "tpms_rl" | "pack_i" | "soc" | "ambient_t" | "hvac_pwr"
 agg    ::= "avg" | "max" | "min" | "last"
 """
 
 SYSTEM = """You sort a driver's question about their electric car into one label. Reply with the label only.
 range_why = WHY range or battery use got worse; causes of higher energy use
+range_trend = a CHART or history of the range per day over a period (no "why")
 worst_day = WHICH DAY efficiency was worst or consumption jumped
 city_vs_highway = compare city/town driving with highway/expressway driving
 adas_events = lane assist, ADAS, autopilot or self-driving switching off
@@ -200,6 +206,7 @@ EXAMPLES = [
     ("why is the car using more battery than it used to", "range_why"),
     ("what is eating my range", "range_why"),
     ("battery dying quicker than last month, why", "range_why"),
+    ("plot how many km a full charge gave me each day", "range_trend"),
     ("show how my energy use per km changed this month", "worst_day"),
     ("which day was my driving least economical", "worst_day"),
     ("is the expressway cheaper to drive than town", "city_vs_highway"),
@@ -237,7 +244,7 @@ EXAMPLES = [
     ("write up the car's problems so I can hand it to the service guy", "service_report"),
 ]
 
-LABEL_TO_TOOL = {"service_report": "service_report", "trip_report": "trip_report", "trip_check": "can_i_make_it", "maintenance_forecast": "forecast", "what_if": "what_if", "range_why": "ledger_explain", "worst_day": "trend", "city_vs_highway": "compare",
+LABEL_TO_TOOL = {"service_report": "service_report", "trip_report": "trip_report", "trip_check": "can_i_make_it", "maintenance_forecast": "forecast", "what_if": "what_if", "range_why": "ledger_explain", "range_trend": "range_trend", "worst_day": "trend", "city_vs_highway": "compare",
                  "adas_events": "events ADAS_DISENGAGE", "overheat_events": "events BMS_OVERTEMP",
                  "fault_codes": "events DTC", "before_warning": "before_event", "health_check": "anomalies",
                  "battery_now": "status", "search_logs": "search_logs"}
@@ -389,7 +396,7 @@ def _args_for(raw, q, now):
         return tool, dict(q=q, now=now)
     if tool in ("can_i_make_it", "trip_report", "service_report"):
         return tool, dict(q=q, now=now)
-    if tool in ("trend", "compare"):
+    if tool in ("trend", "compare", "range_trend"):
         s, e = parse_period(q, now, 28)
         return tool, dict(start=s, end=e)
     if tool == "events":

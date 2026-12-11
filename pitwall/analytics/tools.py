@@ -458,6 +458,36 @@ def status():
                 data=dict(value=float(rng)), evidence=ev)
 
 
+# ---------------------------------------------------------------- range over time (chart)
+def range_trend(start=None, end=None):
+    """Estimated full-charge range per day = usable battery energy / that day's measured Wh/km."""
+    led = db.q("SELECT * FROM ledger WHERE start_ts BETWEEN ? AND ? ORDER BY start_ts", [_ts(start), _ts(end)])
+    if len(led) < 2:
+        return _nodata(start, end)
+    led["day"] = pd.to_datetime(led["start_ts"]).dt.normalize()
+    g = led.groupby("day")[["measured_wh", "distance_km"]].sum()
+    g = g[g["distance_km"] > 1]
+    usable = VEH["usable_kwh"] * 1000
+    rng = usable / (g["measured_wh"] / g["distance_km"])
+    if len(rng) < 2:
+        return _nodata(start, end)
+    series = [dict(day=d.strftime("%d %b"), v=round(float(v))) for d, v in rng.items()]
+    lo, hi = rng.idxmin(), rng.idxmax()
+    n = max(1, min(5, len(rng) // 3))
+    first, last = rng.iloc[:n].mean(), rng.iloc[-n:].mean()
+    chg = (last / first - 1) * 100
+    trend = "about the same" if abs(chg) < 3 else ("lower" if chg < 0 else "higher")
+    txt = (f"Estimated full-charge range per day from {_fmt_day(g.index[0])} to {_fmt_day(g.index[-1])}: "
+           f"{first:.0f} km at the start, {last:.0f} km recently ({chg:+.0f}%, {trend}). "
+           f"Best day {_fmt_day(hi)} ({rng[hi]:.0f} km), lowest {_fmt_day(lo)} ({rng[lo]:.0f} km). "
+           f"Range here = {VEH['usable_kwh']:.0f} kWh usable battery / that day's measured energy use."
+           + (" Ask 'why?' to see what caused the change." if abs(chg) >= 3 else ""))
+    return dict(tool="range_trend", kind="series", headline=f"Range {first:.0f} \u2192 {last:.0f} km", sub=f"{chg:+.0f}%",
+                text=txt, data=dict(series=series, highlight=[dict(day=lo.strftime("%d %b"), label="lowest range")],
+                                    unit="estimated full-charge range per day (km)"),
+                evidence=["Trip ledger", "BMS V\u00b7I", f"{len(rng)} days"])
+
+
 def _nodata(start, end):
     a, b = data_range()
     return _fail(f"I have no driving data for that period. My history covers {_fmt_day(a)} to {_fmt_day(b)}.")
@@ -472,5 +502,5 @@ from .forecast import forecast
 from .planner import can_i_make_it
 from .coach import trip_report
 
-TOOLS = dict(trip_report=trip_report, can_i_make_it=can_i_make_it, forecast=forecast, what_if=what_if, daily_summary=daily_summary, query=query, events=events, ledger_explain=ledger_explain, trend=trend, compare=compare,
+TOOLS = dict(range_trend=range_trend, trip_report=trip_report, can_i_make_it=can_i_make_it, forecast=forecast, what_if=what_if, daily_summary=daily_summary, query=query, events=events, ledger_explain=ledger_explain, trend=trend, compare=compare,
              before_event=before_event, anomalies=anomalies, search_logs=search_logs, status=status)
