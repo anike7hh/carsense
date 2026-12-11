@@ -133,7 +133,6 @@ body.service .tool{display:block}
 .tp.fl,.tp.rl{grid-column:1}.tp.fr,.tp.rr{grid-column:3}.tp.fl,.tp.fr{grid-row:1}.tp.rl,.tp.rr{grid-row:2}
 .tp.low{background:var(--bad-bg);border-color:var(--bad-bd);color:var(--bad-tx);animation:blink 1.6s infinite}
 .vh{font-size:11.5px;color:var(--mute);margin-top:10px;line-height:1.5}
-.sparkbox{margin-top:10px;background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
 svg.spark{width:100%;height:70px;display:block}
 .note{font-size:11.5px;color:var(--mute);margin-top:6px;line-height:1.5}
 /* ---------- fault panel */
@@ -291,9 +290,6 @@ body:not(.service) .chips{order:0;flex-basis:auto;padding-top:0;align-self:cente
       <rect x="21" y="52" width="28" height="28" rx="5" style="fill:var(--car-roof)"/></svg>
      <span id="t-rl" class="tp rl">–</span><span id="t-rr" class="tp rr">–</span>
     </div></div>
-   <div class="vh tech" id="vhal">Android VHAL —</div>
-   <div class="sparkbox"><svg class="spark" id="spark" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
-    <div class="note" style="margin-top:2px"><span style="color:var(--red)">━</span> cell temp &nbsp; <span style="color:var(--accent)">━</span> pump rpm · last 2 min</div></div>
   </div>
   <div class="panel fault">
    <div class="ph"><h3>Fault injection · demo rig</h3></div>
@@ -562,17 +558,10 @@ async function live(){
  $("c-slm").className="chip tech"+(st==="ready"?" ok":"")+(st==="failed"?" warn":""); $("c-slm").title=d.sys.slm_error||d.sys.slm_backend||"";
  const as=d.sys.asr_state;
  $("c-asr").textContent= as==="ready" ? `Voice ${(d.sys.asr_model||"").replace("ggml-","").replace(".bin","")} ✓` : as==="loading" ? "Voice loading…" : as==="failed" ? "Voice failed" : (d.sys.asr ? "Voice (starts on first use)" : "Voice off");
- const vh=d.sys.vhal||{};
- $("vhal").innerHTML=vh.live?`<b style="color:var(--green)">●</b> Android VHAL (emulated): ${vh.props} properties · AC set ${vh.ac_set??"–"} °C · gear ${vh.gear??"–"} · cross-check with CAN ${vh.agree===null?"…":vh.agree?"✓ agrees":"⚠ mismatch"}`:"Android VHAL: no data";
  $("c-sec").textContent=d.sys.encrypted?"Encrypted · CAN read-only":"Not encrypted · CAN read-only";
  $("c-sec").className="chip tech"+(d.sys.encrypted?" ok":""); $("c-sec").title=d.sys.enc_info||"";
  $("c-asr").className="chip tech"+(as==="ready"?" ok":"")+(as==="failed"?" warn":""); $("c-asr").title=d.sys.asr_error||"";
  $("c-warn").style.display=d.warn?"inline-flex":"none";
- const c=d.series.cell,p=d.series.pump;if(c.length>1){const W=300,H=70,sx=i=>i*W/(c.length-1);
-  const cy=v=>H-4-(v-20)/(70-20)*(H-8),py=v=>H-4-v/3200*(H-8);
-  $("spark").innerHTML=`<line x1="0" x2="300" y1="${cy(55)}" y2="${cy(55)}" stroke="#DC2626" stroke-dasharray="4 3" stroke-width="1"/>
-  <path d="${c.map((v,i)=>(i?"L":"M")+sx(i)+" "+cy(v)).join(" ")}" stroke="#DC2626" fill="none" stroke-width="2"/>
-  <path d="${p.map((v,i)=>(i?"L":"M")+sx(i)+" "+py(v)).join(" ")}" style="stroke:var(--chart-line)" fill="none" stroke-width="1.5"/>`;}
  }catch(e){}
 }
 setInterval(live,1000);live();

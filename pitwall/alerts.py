@@ -65,6 +65,16 @@ class AlertEngine(threading.Thread):
         super().__init__(daemon=True, name="alerts")
         self.rows, self.state, self.speedup = live_rows, state, speedup_fn
         self.last = {}                                            # alert kind -> wall time it fired
+        try:                                                      # survive a restart: don't repeat alerts shown < 30 min ago
+            r = db.q("SELECT ts, details FROM events WHERE type='ALERT' AND ts > ?",
+                     [dt.datetime.now() - dt.timedelta(seconds=REARM_S)])
+            for ts, d in zip(r["ts"], r["details"]):
+                k = json.loads(d or "{}").get("kind")
+                if k:
+                    fired = time.time() - (dt.datetime.now() - ts.to_pydatetime()).total_seconds()   # local clock, no timezone guess
+                    self.last[k] = max(self.last.get(k, 0), fired)
+        except Exception:
+            pass
         self.pending = None                                       # overheat prediction waiting for the real warning
 
     def fire(self, kind, severity, headline, text, action=None):

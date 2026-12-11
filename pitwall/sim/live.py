@@ -6,6 +6,7 @@ or physical knobs on an ESP32 (see pitwall/bridge_esp32.py).
 Standalone:  python -m pitwall.sim.live --speedup 5
 """
 import argparse
+import os
 import json
 import socket
 import threading
@@ -39,20 +40,32 @@ def defaults():
     return c
 
 
+_CTRL_LOCK = threading.Lock()
+
+
 def load_control():
     c = defaults()
-    try:
-        c.update(json.loads(CONTROL_PATH.read_text()))
-    except Exception:
-        pass
+    for _ in range(3):                    # a writer may be replacing the file this instant - retry briefly
+        try:
+            c.update(json.loads(CONTROL_PATH.read_text()))
+            break
+        except FileNotFoundError:
+            break
+        except Exception:
+            time.sleep(0.02)
     return c
 
 
 def save_control(updates: dict):
-    c = load_control()
-    c.update({k: v for k, v in updates.items() if k in DEFAULT_CONTROL})
-    CONTROL_PATH.parent.mkdir(parents=True, exist_ok=True)
-    CONTROL_PATH.write_text(json.dumps(c))
+    """Read-modify-write under a lock, then an atomic replace, so two changes at the same moment
+    (two clicks, the ESP32 knobs and the UI) can never overwrite each other or leave a half-written file."""
+    with _CTRL_LOCK:
+        c = load_control()
+        c.update({k: v for k, v in updates.items() if k in DEFAULT_CONTROL})
+        CONTROL_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = CONTROL_PATH.with_suffix(".tmp")
+        tmp.write_text(json.dumps(c))
+        os.replace(tmp, CONTROL_PATH)
     return c
 
 
