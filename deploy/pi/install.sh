@@ -54,6 +54,12 @@ fi
 echo "== 5/6 four weeks of simulated driving history"
 sudo -u "$USR" bash -c "cd '$DIR' && .venv/bin/python -m pitwall.sim.scenario | tail -1"
 
+# Raspberry Pi kernels ship with the cgroup memory controller off -> the 2 GB limit would not be enforced
+CMD=/boot/firmware/cmdline.txt; [ -f $CMD ] || CMD=/boot/cmdline.txt
+if [ -f $CMD ] && ! grep -q "cgroup_enable=memory" $CMD; then
+  sed -i '1 s/$/ cgroup_enable=memory/' $CMD; NEED_REBOOT=1
+  echo "!! enabled the memory controller for the 2 GB limit - reboot once after install (sudo reboot)"
+fi
 echo "== 6/6 system services (vcan0 bus, CarSense in a 2-core/${MEM} slice, simulator)"
 for f in vcan.service pitwall.slice pitwall.service pitwall-sim.service; do
   sed -e "s|@DIR@|$DIR|g" -e "s|@USER@|$USR|g" -e "s|@MEM@|$MEM|g" "$DIR/deploy/pi/$f" > "/etc/systemd/system/$f"

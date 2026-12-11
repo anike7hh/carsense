@@ -6,8 +6,12 @@ S=/sys/fs/cgroup/pitwall.slice
 echo "== CarSense budget (kernel-enforced)"
 echo "   CPU cores allowed : $(cat $S/cpuset.cpus.effective 2>/dev/null)"
 echo "   CPU quota         : $(cat $S/cpu.max 2>/dev/null)   (200000 100000 = 2 cores)"
-echo "   RAM limit         : $(( $(cat $S/memory.max) / 1048576 )) MB"
-echo "   RAM in use        : $(( $(cat $S/memory.current) / 1048576 )) MB   (peak $(( $(cat $S/memory.peak 2>/dev/null || echo 0) / 1048576 )) MB)"
+if [ -f $S/memory.max ]; then
+  echo "   RAM limit         : $(( $(cat $S/memory.max) / 1048576 )) MB"
+  echo "   RAM in use        : $(( $(cat $S/memory.current) / 1048576 )) MB   (peak $(( $(cat $S/memory.peak 2>/dev/null || echo 0) / 1048576 )) MB)"
+else
+  echo "   RAM limit         : NOT ENFORCED - memory controller off. Fix once: add cgroup_enable=memory to /boot/firmware/cmdline.txt and reboot"
+fi
 echo "== isolation (systemd exposure score, lower = safer; 10 = unprotected)"
 systemd-analyze security pitwall.service 2>/dev/null | tail -1
 echo "   CAN controller: $(ip -details link show can0 2>/dev/null | grep -o LISTEN-ONLY || echo 'vcan0 (simulator) - real HAT runs LISTEN-ONLY')"
